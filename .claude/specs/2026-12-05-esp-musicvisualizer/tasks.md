@@ -8,7 +8,7 @@
 - [x] 6. Settings with validation; the picture (spectrum, vu, pulse, palettes, idle); tests.
 - [x] 7. Check against the real YAACC server: `esp_sim` + a throw-away JUnit test in yaacc-code (handshake, activation, clock, frames of a tone). **Passed 2026-12-05.**
 - [x] 8. Firmware glue: NVS store, shared state, LED task, Sendspin listener + mDNS, Wi-Fi manager with access point and captive DNS, web server and page, main.
-- [ ] 9. **CI green for the three firmware variants** (the glue was written without a compiler; fix what the CI finds). See the CI run of the commit on `main`.
+- [x] 9. CI builds the firmware: ESP32 and ESP32-S3 compiled at the first try, ESP32-C3 needed `-DARDUINO_USB_MODE=1` for `Serial` (fixed). Compiling is not running: see 10.
 - [ ] 10. First run on a board (O1): captive portal on a phone, web UI, strip output, a YAACC server driving it; measure the handshake time and the free heap.
 - [ ] 11. Pairing (O2).
 - [ ] 12. The device dialing a server (O4); RGBW strips (O5).

@@ -38,7 +38,7 @@ a strip behind the television or on a shelf that dances to what plays.
   ("unpaired"), which a server admits only if the client's `unpaired_access` says so.
 - The YAACC server serves the visualizer role only on the encrypted wire and only with the `playback` activity.
 - The toolchain of the ESP32 could not be downloaded in the session that wrote this (the sandbox allows only some hosts): the firmware (`src/`) was
-  written without being compiled; the CI is the compiler. `lib/sendspin_core` is plain C++17 and is built and run on the computer.
+  written without being compiled; the CI was the compiler (it compiled for ESP32 and ESP32-S3 at the first try). `lib/sendspin_core` is plain C++17 and is built and run on the computer.
 
 ## Acceptance
 - A. The cryptographic primitives equal independent implementations on generated and RFC vectors; the Noise responder interoperates with the
@@ -47,5 +47,5 @@ a strip behind the television or on a shelf that dances to what plays.
   case), state, clock bursts, stream start/clear/end, frames, fragments, and every violation that must end the connection.
 - C. The same core, run as `esp_sim` on a TCP socket, **works against the real YAACC hub** (handshake, activation, the visualizer state, the clock,
   frames of a 1 kHz tone reach the renderer). Done on 2026-12-05 with a throw-away JUnit test in yaacc-code.
-- D. The CI builds all three firmware variants and the host tests (status in `tasks.md`).
+- D. The CI builds all three firmware variants and the host tests (done 2026-12-05, see `tasks.md`).
 - E. (open) On a board: the captive portal opens on a phone, the web UI works, the strip lights, and a YAACC server drives it.
