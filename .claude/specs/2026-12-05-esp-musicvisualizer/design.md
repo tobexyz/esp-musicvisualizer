@@ -91,3 +91,9 @@ portable C (about 5 operations per handshake); its speed on the chip is not meas
 - Inputs are bounded: HTTP request 4 KiB, WebSocket message 64 KiB, JSON 16 KiB and depth 10, 256 bins, frames and values bounded, strict base64.
 - The web UI has no TLS; the password is basic authentication.
 - The identity key comes from the hardware RNG and stays in NVS; it is not shown by the UI (only its public half as the device id).
+
+## Strip limits (see docs/wiring.md)
+Settings accept 1 to 1000 LEDs. Real limits: power (60 mA per LED at full white), voltage drop (feed both ends), refresh time (30 µs per LED + 300 µs:
+about 500 LEDs for 60 pictures a second, 1000 for 30), memory (about 20 bytes per LED here plus the NeoPixel driver's transmit buffer; 1000 LEDs not
+measured). Recommended: up to 300 on a first start. The web UI shows the full white current for the LED count. Open: measure the heap with 300, 500
+and 1000 LEDs on a board (task 10).

@@ -36,6 +36,7 @@ canvas{width:100%;height:34px;border-radius:6px;background:#000;display:block}
 <section id="strip">
  <div class="card"><h2>Strip</h2>
   <div class="row"><label for="ledCount">LEDs</label><input id="ledCount" type="number" min="1" max="1000"></div>
+  <div class="row"><label></label><small id="amps"></small></div>
   <div class="row"><label for="ledPin">Data pin (GPIO)</label><input id="ledPin" type="number" min="0" max="39"></div>
   <div class="row"><label for="colorOrder">Colour order</label><select id="colorOrder"><option>GRB</option><option>RGB</option><option>RBG</option><option>GBR</option><option>BRG</option><option>BGR</option></select></div>
   <div class="row"><label></label><button class="b alt" id="tr">Test: red</button><button class="b alt" id="tg">green</button><button class="b alt" id="tb">blue</button></div>
@@ -92,7 +93,9 @@ async function jpost(p,b){const r=await api(p,{method:'POST',headers:{'Content-T
 function show(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='wifi')scan()}
 $('nav').onclick=e=>{if(e.target.dataset.t)show(e.target.dataset.t)};
 const F=['ledCount','ledPin','colorOrder','brightness','mode','palette','hue','gain','smoothing','peakFlash','mirror','reverse','idle','rateMax','bins','deviceName','allowUnpaired'];
-function fill(s){S=s;F.forEach(k=>{const e=$(k);if(!e||document.activeElement===e)return;if(e.type==='checkbox')e.checked=!!s[k];else e.value=s[k];const o=e.nextElementSibling;if(o&&o.tagName==='OUTPUT')o.textContent=s[k]});$('title').textContent=s.deviceName}
+function fill(s){S=s;F.forEach(k=>{const e=$(k);if(!e||document.activeElement===e)return;if(e.type==='checkbox')e.checked=!!s[k];else e.value=s[k];const o=e.nextElementSibling;if(o&&o.tagName==='OUTPUT')o.textContent=s[k]});$('title').textContent=s.deviceName;amps()}
+function amps(){const n=+$('ledCount').value||0;$('amps').textContent=n?'Full white would draw about '+(n*0.06).toFixed(1)+' A at 5 V (up to 60 mA per LED).'+(n>500?' Above about 500 LEDs the strip refreshes fewer than 60 times a second.':''):''}
+$('ledCount').addEventListener('input',amps)
 function msg(id,t,c){const e=$(id);e.textContent=t;e.className='msg '+(c||'')}
 F.forEach(k=>{const e=$(k);if(!e||k==='deviceName'||k==='allowUnpaired')return;e.oninput=e.onchange=()=>{const v=e.type==='checkbox'?e.checked:(e.type==='range'||e.type==='number')?+e.value:e.value;const o=e.nextElementSibling;if(o&&o.tagName==='OUTPUT')o.textContent=v;pend[k]=v;clearTimeout(timer);timer=setTimeout(saveStrip,300)}});
 async function saveStrip(){const p=pend;pend={};const r=await jpost('/api/settings',p);if(r.ok){msg('smsg','Saved','ok');fill(r.data.settings)}else msg('smsg',r.data.error||'Not saved','err')}

@@ -25,12 +25,17 @@ the device: the loudness, a spectrum in bands, and the beats. The device draws t
 
 * an ESP32 board (ESP32 DevKit, ESP32-S3 or ESP32-C3);
 * a WS2812B / WS2812 / SK6812 (RGB) strip, 5 V;
-* a 5 V power supply for the strip (about 60 mA per LED at full white; the default brightness is half, and a strip of 60 LEDs needs 2 A or less);
+* a 5 V power supply for the strip (up to 60 mA per LED at full white: 60 LEDs 3.6 A; the default brightness is much lower, see [docs/wiring.md](docs/wiring.md));
 * recommended: a 300 to 500 Ω resistor in the data line and a 1000 µF capacitor across the supply of the strip; a 3.3 V to 5 V level shifter
   (74HCT125) if the strip is flaky with the 3.3 V of the board.
 
-**Wiring**: strip `5V` to the supply (not the board when the strip is long), strip `GND` to the supply **and** to `GND` of the board, strip
-`DIN` to GPIO 16 of the board (the default; any output pin works, set it in the UI). Power the strip before the board or together.
+**Wiring** (details, pins and the limit of the LED count in [docs/wiring.md](docs/wiring.md)):
+
+![Wiring of a WS2812 strip to an ESP32](docs/wiring.svg)
+
+Strip `DIN` through 330 Ω to GPIO 16 (the default; set the pin in the UI), strip `GND` to the supply **and** to `GND` of the board, strip `5V` to
+the supply, a 1000 µF capacitor across the strip's supply. **LEDs: 1 to 1000 are accepted; plan for up to 300 on a first start** (power, 60 mA
+per LED at full white; 60 pictures a second up to about 500 LEDs, 30 at 1000).
 
 ## Build and flash
 
@@ -77,7 +82,7 @@ server then gets `pairing_required` and the device does nothing until pairing is
 
 | Setting | Range | Meaning |
 |---|---|---|
-| LEDs | 1 to 1000 | length of the strip |
+| LEDs | 1 to 1000 | length of the strip (see [docs/wiring.md](docs/wiring.md) for the limits) |
 | Data pin | GPIO 0 to 39 | output pin of the strip |
 | Colour order | GRB, RGB, RBG, GBR, BRG, BGR | order of the colour bytes of the strip (WS2812B: GRB) |
 | Brightness | 1 to 255 | overall brightness (with a gamma correction) |
