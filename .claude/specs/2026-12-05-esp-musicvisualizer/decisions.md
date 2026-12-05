@@ -24,7 +24,7 @@ Newest decision wins. **OPEN** entries need the owner.
   server must not stream before it); clock bursts start with it. A device that is not activated stays quiet and is not closed for silence.
 - **D10 The strip is the whole product**: the picture is computed on the device from the server's data (bands, loudness, peaks); nothing about the
   audio is analysed on the device.
-- **D11 License: not chosen** (OPEN: the YAACC repository is GPL-3.0; the same would fit).
+- **D11 License: GNU GPL version 3** (owner, 2026-12-05, the same as YAACC). `LICENSE` is the text of the GPL; the third-party parts and their licenses are named in the README.
 - **D12 The first version was pushed to `main` of the empty repository** at the owner's request to set it up; CI results are in `tasks.md`.
 
 ## Open points

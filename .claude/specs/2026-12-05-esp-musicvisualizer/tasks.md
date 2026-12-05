@@ -12,4 +12,4 @@
 - [ ] 10. First run on a board (O1): captive portal on a phone, web UI, strip output, a YAACC server driving it; measure the handshake time and the free heap.
 - [ ] 11. Pairing (O2).
 - [ ] 12. The device dialing a server (O4); RGBW strips (O5).
-- [ ] 13. License (D11).
+- [x] 13. License: GPL 3 (D11).

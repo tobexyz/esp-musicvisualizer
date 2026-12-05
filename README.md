@@ -153,4 +153,8 @@ start it, point a Sendspin server at `127.0.0.1:<port>` and watch the `STATUS` l
 
 ## License
 
-Not chosen yet.
+GNU General Public License, version 3 (see `LICENSE`), like [YAACC](https://github.com/tobexyz/yaacc-code).
+
+Third-party parts: the X25519 and Poly1305 code follows the public domain TweetNaCl; the firmware is built with the Arduino core for the ESP32
+(LGPL 2.1) on ESP-IDF (Apache 2.0) and the Adafruit NeoPixel library (LGPL 3.0); the tests use the Python packages `cryptography` and
+`noiseprotocol` (not shipped).
