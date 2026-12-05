@@ -1,0 +1,37 @@
+# Decisions: esp-musicvisualizer
+
+Newest decision wins. **OPEN** entries need the owner.
+
+## 2026-12-05 - first round (made while writing the first version; the owner was not asked)
+- **D1 Own primitives, no crypto or WebSocket or JSON library.** SHA-256 and the rest are small, can be checked against independent implementations
+  (Python `hashlib`, `cryptography`, the `noiseprotocol` package, RFC vectors), and make the whole protocol core compile and run on a computer without
+  the ESP toolchain. The cost: the code is ours to maintain; X25519 in portable C is slower than mbedtls (not measured; the handshake runs once per
+  connection in its own task). Switching a primitive to mbedtls later changes one file each.
+- **D2 The server connects to the device** (listener on 8928, `_sendspin._tcp`), like a player. The device dialing a server (`_sendspin-server._tcp` or an
+  address) is a later option; it needs the other direction of the same handshake and a setting.
+- **D3 Unpaired only (Sentinel PSK); pairing is not implemented.** It covers the YAACC server (which admits unpaired clients with an approval on its
+  side) and keeps the first version small. Servers that require a paired client cannot use the device until pairing exists (OPEN: Pairing PSK first,
+  with the token shown in the web UI; code pairing after).
+- **D4 Adafruit NeoPixel** for the output (runtime pin, count and colour order; RMT on the ESP32). FastLED needs compile-time pins; a plain RMT driver
+  would be less code to depend on but more to write and test without a board.
+- **D5 Host tests with CMake and a tiny harness, not PlatformIO `native`**: no download of Unity, one command, and the Python interop test runs
+  beside it. PlatformIO builds only the firmware.
+- **D6 Settings are one JSON text in NVS**, validated by the same code that validates the web UI's patches; a damaged value gives the defaults.
+- **D7 The web UI is one embedded page** (no files system to upload, no external resources).
+- **D8 The setup network is open.** It exists only while there is no usable network; a password would have to be printed or shown, which a
+  device without a display cannot do. The BOOT button and the factory reset are the recovery.
+- **D9 The client waits for the activation before it asks.** `client/state` with the visualizer object is sent when the role is activated (the
+  server must not stream before it); clock bursts start with it. A device that is not activated stays quiet and is not closed for silence.
+- **D10 The strip is the whole product**: the picture is computed on the device from the server's data (bands, loudness, peaks); nothing about the
+  audio is analysed on the device.
+- **D11 License: not chosen** (OPEN: the YAACC repository is GPL-3.0; the same would fit).
+- **D12 The first version was pushed to `main` of the empty repository** at the owner's request to set it up; CI results are in `tasks.md`.
+
+## Open points
+- **O1 Hardware.** Nothing was run on a board: the captive portal on real phones, the NeoPixel output with Wi-Fi active, the stack sizes, X25519
+  time, the memory with a long strip (1000 LEDs is accepted by the settings), mDNS announcements after the access point closes.
+- **O2 Pairing** (D3).
+- **O3 Other servers.** Music Assistant's use of the visualizer role is unknown; the device was tested only against the YAACC hub and the test server.
+- **O4 The device dialing out** (D2).
+- **O5 RGBW strips and other chips** (SK6812 RGBW, APA102): the settings know only three-colour 800 kHz strips.
+- **O6 The beat type.** The device ignores `beat` (the YAACC server does not send it); a server that sends it could drive a pulse on the bar line.
