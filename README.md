@@ -1,0 +1,156 @@
+# esp-musicvisualizer
+
+An ESP32 that shows the music of a [Sendspin](https://www.sendspin-audio.com/) server on an RGB LED strip.
+
+The device is a Sendspin **client with the `visualizer@v1` role** and nothing else. A server that has the role (the
+[YAACC](https://github.com/tobexyz/yaacc-code) Sendspin server does, see its issue 356) analyses the audio it plays and sends the result to
+the device: the loudness, a spectrum in bands, and the beats. The device draws that on the strip. It plays no sound and needs no microphone.
+
+```
+ music source ── Sendspin server ──(loudness, spectrum, beats, ahead of time)──► ESP32 ──► WS2812 strip
+                  (YAACC, ...)        encrypted WebSocket, port 8928
+```
+
+* **Set up from a phone**: without a Wi-Fi network the device opens its own network (`MusicViz-XXXX`) with a captive portal; the phone opens the
+  setup page by itself.
+* **Everything is set in the web UI** of the device: Wi-Fi, the strip (LED count, pin, colour order), the effect, the colours, the
+  sensitivity, the name, a password for the UI, firmware update.
+* **The picture follows the music in time**: the server sends the data ahead and the device shows each frame at the moment it belongs to
+  (the clock of the server is estimated like the specification asks), so the strip is in step with the speakers.
+
+> **Status.** The protocol and the picture are tested on a computer, including against the real YAACC server. The firmware itself (Wi-Fi,
+> captive portal, web UI, LED output) is built by the CI for the ESP32, ESP32-S3 and ESP32-C3 but **has not been run on a board yet**.
+
+## What you need
+
+* an ESP32 board (ESP32 DevKit, ESP32-S3 or ESP32-C3);
+* a WS2812B / WS2812 / SK6812 (RGB) strip, 5 V;
+* a 5 V power supply for the strip (about 60 mA per LED at full white; the default brightness is half, and a strip of 60 LEDs needs 2 A or less);
+* recommended: a 300 to 500 Ω resistor in the data line and a 1000 µF capacitor across the supply of the strip; a 3.3 V to 5 V level shifter
+  (74HCT125) if the strip is flaky with the 3.3 V of the board.
+
+**Wiring**: strip `5V` to the supply (not the board when the strip is long), strip `GND` to the supply **and** to `GND` of the board, strip
+`DIN` to GPIO 16 of the board (the default; any output pin works, set it in the UI). Power the strip before the board or together.
+
+## Build and flash
+
+```
+pip install platformio
+pio run -e esp32dev -t upload          # ESP32 DevKit; use esp32-s3 or esp32-c3 for those chips
+pio device monitor
+```
+
+The CI of this repository builds all three and attaches `firmware.bin`; a firmware that is already running can be updated in the web UI
+(*System*, *Update*).
+
+## First start
+
+1. Power the device. It looks for the Wi-Fi network that was stored; there is none the first time.
+2. On your phone join the open network **`MusicViz-XXXX`**. The setup page opens by itself (the captive portal); if it does not, open `http://192.168.4.1`.
+3. *Wi-Fi*: scan, pick your network, enter its password, *Save and restart*.
+4. The device joins your network and is announced with mDNS: `http://music-visualizer.local` (the name follows the device name in the UI).
+   If it cannot join within 20 seconds it opens its own network again; if the network is lost for two minutes it does the same.
+
+*Strip & colors* has the strip (number of LEDs, pin, colour order: if red and green are swapped choose `RGB`, if the colours are wrong try
+the others; *Test* lights the whole strip red, green or blue for three seconds) and the picture: three effects (*Spectrum bars*, *Level
+meter*, *Pulse*), six palettes, sensitivity, smoothing, a flash on beats, the bass in the middle, the direction, and what the strip shows
+when no music plays. Changes act at once. The preview of the strip on the status page shows what the device sends to the LEDs.
+
+If you lose the web password or the network, hold the **BOOT** button for 10 seconds: the settings and the Wi-Fi network are erased and the
+device starts the setup again.
+
+## Using it with a server
+
+The device is announced as `_sendspin._tcp` (port 8928, path `/sendspin`) and waits for a server to connect to it, as Sendspin players do.
+
+* **YAACC** (Android): *Settings > Sendspin* must be on (searching) and the *Allow unpaired players* switch must be on for a player that is not
+  paired (see below). The device appears in the receiver list; the visualizer data flows while music plays to a Sendspin group of the app
+  ("Play on…"). The Sendspin server of YAACC with the visualizer role is in the branch of issue 356 (`feat/issue356`).
+* **Other servers**: any server that implements the `visualizer@v1` role of the Sendspin specification can use the device. A server that
+  does not has nothing to send, and the strip shows the idle picture.
+
+The device is **not paired**: it uses the *unpaired access* of the protocol (the connection is encrypted, but nobody proves who the server
+is, so any device on your network could drive the strip. It can show nothing but light). *System > Allow any server* switches that off: a
+server then gets `pairing_required` and the device does nothing until pairing is implemented (see *Limits*).
+
+## Settings
+
+| Setting | Range | Meaning |
+|---|---|---|
+| LEDs | 1 to 1000 | length of the strip |
+| Data pin | GPIO 0 to 39 | output pin of the strip |
+| Colour order | GRB, RGB, RBG, GBR, BRG, BGR | order of the colour bytes of the strip (WS2812B: GRB) |
+| Brightness | 1 to 255 | overall brightness (with a gamma correction) |
+| Effect | spectrum, vu, pulse | bars of the spectrum along the strip / level meter / the whole strip pulses |
+| Colours | rainbow, fire, ocean, forest, green to red, one colour | palette along the strip; *Hue* picks the one colour |
+| Sensitivity | 10 to 400 % | gain on the data of the server (the noise floor of -53 dB is cut off) |
+| Smoothing | 0 to 100 | how slowly bars fall |
+| Flash on beats | on/off | brightens the strip on the beats the server detects |
+| Bass in the middle | on/off | the spectrum is mirrored around the middle |
+| Reverse direction | on/off | the strip is mounted the other way round |
+| Without music | dim, rainbow, off | the idle picture |
+| Updates per second | 10 to 50 | what the device asks the server for (the server may send fewer) |
+| Spectrum bands | 8 to 64 | the number of bands asked for |
+| Name | | the name for the network, mDNS and the server's list |
+| Allow any server | on/off | the unpaired access, on by default |
+| Web password | | HTTP basic authentication, user `admin`; none by default |
+
+The web UI has no TLS: a password on your own network keeps out the curious, not an attacker who listens to the traffic.
+
+## How it works
+
+`lib/sendspin_core` is plain C++17 with no Arduino or ESP-IDF includes, so it is tested on a computer:
+
+| File | |
+|---|---|
+| `hash`, `curve25519`, `chachapoly`, `base64` | SHA-1/256, HMAC, HKDF, X25519, ChaCha20-Poly1305, base64 (no library; checked against Python's `hashlib` and `cryptography` and the RFC vectors) |
+| `noise` | `Noise_KKpsk2_25519_ChaChaPoly_SHA256`, the responder side (checked against the `noiseprotocol` package) |
+| `ws` | the server side of RFC 6455 (handshake, framing); refuses an `Origin` header as the protocol demands |
+| `json` | a strict, bounded JSON reader and writer with exact 64-bit integers |
+| `session` | the client: `client/init`, the Noise handshake, `client/hello`, `server/activate`, `client/state`, the clock bursts, `stream/*`, fragments |
+| `visualizer` | the visualizer frames (types 16 to 20), ordering, the buffer, the fade of a peak |
+| `clock` | the estimate of the server's clock |
+| `settings`, `leds` | the settings with their validation, and the picture |
+
+`src/` is the Arduino glue: `wifi_manager` (station, access point, captive portal DNS), `web_server` + `web_page.h` (the UI and its JSON API),
+`sendspin_server` (the listener and the socket loop), `led_output` (the task that drives the strip with Adafruit NeoPixel), `store` (NVS),
+`state` (what the tasks share).
+
+Tasks: the Arduino `loop()` (core 1) serves the web UI and the Wi-Fi; the LED task (core 1, 60 pictures a second); the Sendspin task (core 0,
+12 KB of stack). The handshake takes about half a second of CPU (five X25519 operations); the strip keeps running during it.
+
+### Protocol notes
+
+* The server is always the Noise initiator; this device is the responder. It has no PSK, so it answers every connection under the
+  **Sentinel PSK**, which makes the session *unpaired* (the specification calls this the transition for devices that cannot be paired).
+* The identity of the device is a Curve25519 key made from the hardware random number generator on the first start and kept in flash
+  (`client_id` is its public key). It never leaves the device.
+* A server that has no `visualizer` data for the device sends nothing; the device sends `client/time` bursts (8 messages every 3 seconds) while
+  the role is active and closes the connection after 20 seconds without a word from the server.
+* Data is shown only while the server declares the `playback` activity and the role is active; the specification asks the same.
+
+### Limits
+
+* **No pairing.** Pairing PSK, long-term PSK, and pairing with a code are not implemented (the device answers `method_not_supported`).
+  A server that insists on a paired client cannot use the device.
+* **One server at a time**; a second connection is closed at once.
+* **No audio, no beat tracking on the device**: all the analysis is the server's; `beat` frames are not used (the `peak` type is).
+* The unencrypted older wire of Sendspin is not supported.
+* Not run on a board yet (see the status above).
+
+## Tests
+
+```
+cmake -S . -B build && cmake --build build -j
+./build/unit_tests                              # the C++ tests
+pip install noiseprotocol cryptography
+ctest --test-dir build --output-on-failure      # the same and the Noise interoperability with the Python package
+```
+
+`test/vectors.inc` is generated by `test/gen_vectors.py` (needs `cryptography`) from independent implementations.
+`build/esp_sim <port>` runs the client (session, renderer) on a computer on a TCP socket; it is the partner of the check against a real server:
+start it, point a Sendspin server at `127.0.0.1:<port>` and watch the `STATUS` lines.
+
+## License
+
+Not chosen yet.
