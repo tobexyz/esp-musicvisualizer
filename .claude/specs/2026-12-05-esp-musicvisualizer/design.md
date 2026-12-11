@@ -1,23 +1,356 @@
 # Design: esp-musicvisualizer
 
-## Layout
+## Overview
+
+An ESP32-based Sendspin client with the `visualizer@v1` role that displays real-time music analysis on an RGB LED strip. The device operates as a pure client, connecting to a Sendspin server (such as YAACC) over an encrypted WebSocket, receiving spectrum and loudness data, and rendering it as animated light patterns perfectly synchronized with playback.
+
+## System Architecture
+
 ```
-lib/sendspin_core/src   plain C++17, no Arduino/IDF includes (host-tested)
-  hash, curve25519, chachapoly, base64   primitives, written here (no library): SHA-1 (WebSocket), SHA-256, HMAC, Noise HKDF, X25519 (TweetNaCl style),
-                                         ChaCha20-Poly1305, base64/base64url
-  noise      Noise_KKpsk2_25519_ChaChaPoly_SHA256, responder, and the transport mode (implicit 64 bit counters)
-  ws         RFC 6455 server side: handshake (403 for an Origin header, 404 for another path), frames, fragmentation, limits
-  json       strict reader (depth, UTF-8, exact int64) and writer
-  session    the client: opening exchange, Noise, hello, activation, state, clock bursts, stream/*, fragments, idle limits
-  visualizer VizRequest/VizConfig, the frames of types 16..20, ordering, bounds, the peak fade
-  clock      the estimate of the server clock
-  settings   the settings and their validation (one JSON text), what to ask of the server
-  leds       the picture (spectrum, vu, pulse), palettes, smoothing, flash, gamma
-src/        Arduino glue (ESP32): store (NVS), state (shared, mutexes), led_output (task, Adafruit NeoPixel), sendspin_server (listener, socket loop),
-            wifi_manager (station, access point, captive DNS, mDNS), web_server + web_page.h (UI and JSON API), main
-test/       C++ tests (own tiny harness, CMake), a Noise initiator and a fake server (`fake_server.h`), vectors from Python (`gen_vectors.py`)
-tools/      noise_cli + noise_interop.py (interop with `noiseprotocol`), esp_sim (the client on a TCP socket)
+┌─────────────────────────────────────────────────────────────────┐
+│ Sendspin Server (YAACC, etc.)                                   │
+│ [Audio Analysis: loudness, spectrum, beats]                     │
+└────────────────────────────┬────────────────────────────────────┘
+                             │
+                             │ Encrypted WebSocket
+                             │ port 8928, /sendspin
+                             │ Noise_KKpsk2_25519_ChaChaPoly_SHA256
+                             ▼
+        ┌────────────────────────────────────────────┐
+        │  ESP32 Sendspin Visualizer Client          │
+        │                                            │
+        │  ┌──────────────────────────────────────┐  │
+        │  │ sendspin_core (plain C++17)          │  │
+        │  │  • Crypto: SHA, X25519, ChaCha20    │  │
+        │  │  • Noise KKpsk2 protocol            │  │
+        │  │  • WebSocket (RFC 6455)             │  │
+        │  │  • JSON parser/writer               │  │
+        │  │  • Session management               │  │
+        │  │  • Visualizer frame handling        │  │
+        │  │  • Clock synchronization            │  │
+        │  │  • Settings & picture rendering     │  │
+        │  └──────────────────────────────────────┘  │
+        │                                            │
+        │  ┌──────────────────────────────────────┐  │
+        │  │ Arduino Glue (ESP32-specific)        │  │
+        │  │  • WiFi Manager + Captive Portal    │  │
+        │  │  • Web UI & JSON API                │  │
+        │  │  • NVS Storage                      │  │
+        │  │  • FreeRTOS Tasks (Sendspin, LEDs)  │  │
+        │  │  • LED Output (Adafruit NeoPixel)   │  │
+        │  └──────────────────────────────────────┘  │
+        └────────────────────┬───────────────────────┘
+                             │
+                             ▼
+        ┌────────────────────────────────────────────┐
+        │  WS2812B / SK6812 RGB LED Strip            │
+        │  (1-1000 LEDs, 5V, addressable)            │
+        └────────────────────────────────────────────┘
 ```
+
+## Code Layout
+
+```
+lib/sendspin_core/src/   Plain C++17, no Arduino/ESP-IDF dependencies (host-testable)
+├── Cryptography (no external libs)
+│   ├── hash.{h,cpp}         SHA-1 (WebSocket), SHA-256, HMAC, HKDF
+│   ├── curve25519.{h,cpp}   X25519 key agreement (TweetNaCl portable C)
+│   ├── chachapoly.{h,cpp}   ChaCha20-Poly1305 AEAD cipher
+│   └── base64.{h,cpp}       Base64 and base64url encoding/decoding
+├── Protocol
+│   ├── noise.{h,cpp}        Noise_KKpsk2_25519_ChaChaPoly_SHA256 (responder)
+│   ├── ws.{h,cpp}           WebSocket server (RFC 6455)
+│   ├── json.{h,cpp}         Strict JSON parser/writer (bounded, UTF-8)
+│   └── session.{h,cpp}      Sendspin client session lifecycle
+├── Application
+│   ├── clock.{h,cpp}        Server clock estimation (round-trip based)
+│   ├── visualizer.{h,cpp}   Visualizer frames (types 16-20), buffering, fade
+│   ├── settings.{h,cpp}     Device settings, validation, server requests
+│   └── leds.{h,cpp}         Picture rendering (spectrum, VU, pulse, palettes)
+
+src/                         Arduino/ESP32 glue layer
+├── main.cpp                 Setup and loop entry points
+├── state.{h,cpp}            Shared state container with FreeRTOS mutexes
+├── store.{h,cpp}            NVS (flash) persistent storage
+├── wifi_manager.{h,cpp}     WiFi station/AP mode, captive portal DNS, mDNS
+├── web_server.{h,cpp}       HTTP server on port 80
+├── web_page.h               Embedded single-page UI (no external resources)
+├── sendspin_server.{h,cpp}  TCP listener (port 8928) and socket loop
+├── led_output.{h,cpp}       FreeRTOS task driving LED strip at 60 fps
+└── ...
+
+test/                        C++ unit tests with custom harness
+├── main.cpp                 Test runner
+├── test_*.cpp               Individual test suites
+├── fake_server.h            Mock Sendspin server (Noise initiator)
+├── vectors.inc              Generated crypto test vectors
+├── gen_vectors.py           Python script to generate vectors
+└── check.h                  Custom assertion macros
+
+tools/                       Development utilities
+├── noise_cli.cpp            Command-line Noise protocol tester
+├── noise_interop.py         Interoperability tests with Python noiseprotocol
+└── esp_sim.cpp              Standalone client on TCP socket (for real server testing)
+```
+
+## Module Responsibilities
+
+### Core Protocol Modules (lib/sendspin_core/src)
+
+| Module | Responsibility | Tests |
+|--------|---|---|
+| `hash`, `curve25519`, `chachapoly`, `base64` | Cryptographic primitives | Vectors against Python `hashlib`, `cryptography`; RFC test vectors |
+| `noise` | Noise KKpsk2 handshake (responder only); transport mode | Interop with `noiseprotocol` Python package; tampering detection |
+| `ws` | WebSocket server handshake & framing (RFC 6455) | Handshake validation; fragmentation; origin rejection |
+| `json` | Bounded JSON parsing and generation | Malformed JSON; depth limits; UTF-8; integer precision |
+| `session` | Opening exchange → Noise → hello → activation → state → clock → stream | Full lifecycle with fake server; every error case |
+| `visualizer` | Frame types 16-20; buffering; ordering; peak fade | Bounds checking; ordering; memory limits |
+| `clock` | Estimate server clock from round-trip samples | Smoothing; jump handling |
+| `settings` | Device settings schema; validation; request generation | Schema compliance; bounds; type validation |
+| `leds` | Picture computation (spectrum, VU, pulse, palettes, gamma) | Rendering correctness; palette interpolation |
+
+### Arduino Glue Modules (src)
+
+| Module | Responsibility | Multi-threaded |
+|--------|---|---|
+| `state` | Shared session, settings, picture state; FreeRTOS mutexes | Yes (3 tasks) |
+| `store` | NVS read/write; device key generation on first boot | No (called from setup) |
+| `wifi_manager` | WiFi connect/disconnect; AP mode with captive DNS; mDNS | Yes (WiFi events) |
+| `web_server` | HTTP on port 80; serves embedded page and JSON API | Yes (from loop) |
+| `sendspin_server` | TCP listener on 8928; Noise handshake; socket loop | Yes (dedicated core 0) |
+| `led_output` | 60 fps LED task; reads state under mutex; Adafruit NeoPixel | Yes (core 1) |
+| `main` | Setup and loop; delegates to subsystems | - |
+
+## Concurrency Model
+
+**Three FreeRTOS tasks run concurrently:**
+
+1. **Main loop (core 1)**: WiFi events, DNS, web server, BOOT button monitoring → calls `loop()` in main.cpp
+2. **Sendspin task (core 0)**: TCP listener, Noise handshake, session state machine, clock updates
+3. **LED task (core 1)**: Renders picture at 60 Hz, reads state under `session_mutex`
+
+**Synchronization:**
+- `session_mutex`: Protects the session and visualizer state; held briefly by both Sendspin and LED tasks
+- `settings_mutex`: Protects device settings; held briefly during web API calls
+- No mutex in hot paths: LED rendering reads a snapshot of spectrum and loudness
+
+## Protocol Sequence (Happy Path)
+
+```
+Device (Responder)              Server (Initiator)
+     │                                │
+     │  TCP connect to :8928          │
+     │◄───────────────────────────────│
+     │                                │
+     │  WebSocket upgrade             │
+     │◄───────────────────────────────│
+     │  (validate Origin, path, key)  │
+     │                                │
+     │  client/init (text)            │
+     ├───────────────────────────────►│
+     │  {version, suite, client_id}   │
+     │                                │
+     │                               server/init (text)
+     │◄───────────────────────────────┤
+     │  {version, server_id}          │
+     │                                │
+     │  noise/handshake msg1 (text)   │
+     │  base64url(e, es, ss)          │
+     │◄───────────────────────────────┤
+     │                                │
+     │  noise/handshake msg2 (text)   │
+     │  base64url(e, ee, se, psk)     │
+     ├───────────────────────────────►│
+     │                                │
+     │ ══════ Encrypted Transport ════│
+     │                                │
+     │  server/hello (JSON)           │
+     │◄───────────────────────────────┤
+     │  {name, roles, ...}            │
+     │                                │
+     │  client/hello (JSON)           │
+     ├───────────────────────────────►│
+     │  {supported_roles, ...}        │
+     │                                │
+     │  server/activate               │
+     │◄───────────────────────────────┤
+     │  {activities, active_roles}    │
+     │                                │
+     │  client/state (JSON)           │
+     ├───────────────────────────────►│
+     │  {visualizer request}          │
+     │                                │
+     │  [Start clock bursts: 8× client/time / 3s]
+     │
+     │  stream/start (JSON)           │
+     │◄───────────────────────────────┤
+     │  {visualizer config}           │
+     │                                │
+     │  [Binary frames type 16-20]    │
+     │◄───────────────────────────────┤
+     │  (encrypted, with timestamps)  │
+```
+
+## Settings & Storage
+
+**Device Settings (JSON in NVS):**
+```json
+{
+  "deviceName": "MusicViz",
+  "ledCount": 60,
+  "ledPin": 16,
+  "colorOrder": "GRB",
+  "brightness": 200,
+  "effect": "spectrum",
+  "palette": "rainbow",
+  "sensitivity": 100,
+  "smoothing": 50,
+  "flashOnBeats": true,
+  "bassInMiddle": true,
+  "reverseDirection": false,
+  "idleMode": "dim",
+  "updatesPerSecond": 30,
+  "spectrumBands": 32,
+  "allowAnyServer": true,
+  "webPasswordSet": false
+}
+```
+
+**Persistent across reboots:**
+- Device settings (above)
+- WiFi SSID and password (via WiFi manager)
+- Device identity key (Curve25519 keypair, generated on first boot)
+
+**Reset on factory reset (BOOT button 10 s):**
+- All settings → defaults
+- WiFi network forgotten → triggers captive portal
+
+## Web UI & HTTP API (port 80)
+
+**Single embedded page** (no external resources, works on captive portal):
+
+| Route | Method | Purpose |
+|-------|--------|---------|
+| `/` | GET | Serve embedded HTML+CSS+JS page |
+| `/api/status` | GET | Device state, WiFi, Sendspin connection, strip preview |
+| `/api/settings` | GET, POST | Read/write device settings (partial patches allowed) |
+| `/api/wifi/scan` | GET | WiFi network scan (async, polled) |
+| `/api/wifi` | POST | Connect to WiFi (SSID, password) |
+| `/api/preview` | GET | 5 Hz strip preview (n LEDs, hex colors) |
+| `/api/test` | POST | Test strip with solid color (3 s) |
+| `/api/reboot` | POST | Restart device |
+| `/api/reset` | POST | Factory reset (settings, WiFi) |
+| `/api/update` | POST | Firmware upload |
+
+**Authentication:** HTTP Basic Auth (user: `admin`) if password is set; none by default.
+
+## WiFi & Captive Portal
+
+**Two operating modes:**
+
+1. **Station Mode (Primary)**
+   - Device connects to stored WiFi network
+   - Announces itself via mDNS (e.g., `music-visualizer.local`)
+   - Hosts web UI on port 80
+
+2. **Access Point Mode (Fallback / Setup)**
+   - Triggered if: no WiFi stored, connection fails within 20s, or connection lost >2min
+   - Opens own network: `MusicViz-XXXX` (last two MAC bytes)
+   - Captive portal redirects all DNS to device IP (192.168.4.1)
+   - Serves web UI with WiFi setup form
+   - Transitions back to station mode once WiFi is configured and stable (5+ s)
+
+**Captive Portal Probes Handled:**
+- Android: `/generate_204`, `/connecttest.txt`
+- iOS: `/hotspot-detect.html`
+- Windows: `/connecttest.txt`, `/ncsi.txt`
+- Generic fallback: redirect all unknown paths to home page
+
+## LED Output & Picture Rendering
+
+**Three visual effects:**
+
+1. **Spectrum** (default for music)
+   - Each LED shows interpolated value from spectrum band at its position
+   - Bass in middle: spectrum mirrored around center LED
+   - Bar rises instantly, falls gradually (smoothing parameter)
+   - Color from palette at LED position
+   - Peak flash brightens towards white
+
+2. **VU Meter**
+   - Number of illuminated LEDs proportional to loudness
+   - Last LED partially lit for sub-LED resolution
+   - Peak-hold LED (falls after 0.6 s)
+
+3. **Pulse**
+   - Entire strip pulses with loudness
+   - Brightness ∝ loudness^1.4 (slight non-linearity)
+   - Color from palette
+
+**Common features:**
+- Palettes: rainbow, fire, ocean, forest, green→red, single color
+- Gamma correction (2.2) applied before sending to LEDs
+- Idle behavior: dim breathing glow, slow rainbow, or off (no stream)
+- Peak fade: 250 ms fade of beat-triggered brightening
+- Smoothing: affects how fast bars fall (0-100%)
+- Sensitivity/gain: multiplier on spectrum values (10-400%)
+
+**Performance:**
+- 60 fps refresh rate
+- Up to ~500 LEDs at 60 fps, ~1000 at 30 fps (with margin)
+- Real memory limit: ~20 bytes per LED + NeoPixel driver buffer
+
+## Security Considerations
+
+### Encryption & Authentication
+- ✅ **Encrypted wire** via Noise protocol (ChaCha20-Poly1305)
+- ⚠️ **Unpaired** (uses Sentinel PSK): no mutual authentication
+  - Any device on the network can connect and drive the strip
+  - Consequence: lights only; can be disabled via UI setting
+- ✅ **Device identity** preserved in NVS (Curve25519 public key shown as device ID in UI)
+
+### Input Validation
+- HTTP requests: max 4 KiB
+- WebSocket messages: max 64 KiB
+- JSON payloads: max 16 KiB, depth ≤10
+- Spectrum bins: max 256
+- LED count: 1-1000
+- Base64: strict validation
+
+### Web UI Security
+- ⚠️ **No TLS** (HTTP only; suitable for private WiFi only)
+- ✅ **HTTP Basic Auth** when password is set
+- ✅ **BOOT button + factory reset** for account recovery
+
+## Memory & Stack Estimates
+
+| Component | Size |
+|-----------|------|
+| sendspin_core (all modules, .o files) | ~200-250 KB |
+| Arduino glue + libraries | ~100-150 KB |
+| Adafruit NeoPixel library | ~30 KB |
+| Firmware total (flash) | ~400-450 KB |
+| Sendspin task stack | 12 KB |
+| LED task stack | 4 KB |
+| Heap (dynamic) | ~100-200 KB (varies with LED count) |
+| **Total DRAM used** | ~300-400 KB |
+
+**Free DRAM targets:**
+- With 300 LEDs: ~50-100 KB free
+- With 500 LEDs: ~20-50 KB free
+- With 1000 LEDs: ~5-20 KB free (untested)
+
+*(Measured values TBD after first board run)*
+
+## Open Design Questions (Post-MVP)
+
+- **O1**: Pairing support (Pairing PSK, long-term PSK, code-based pairing)
+- **O2**: Device dialing outbound to a server address
+- **O3**: RGBW strips and other LED types (APA102, etc.)
+- **O4**: Beat frame handling (currently ignored)
+- **O5**: Over-the-air updates from cloud vs local HTTP upload
+- **O6**: Multiple simultaneous servers
+- **O7**: Custom effects plugins or scripting
 
 ## The protocol as implemented
 1. The server connects to `ws://<device>:8928/sendspin` (announced `_sendspin._tcp`, TXT `path`, `name`). The device answers the upgrade (no
