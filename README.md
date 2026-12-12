@@ -97,7 +97,7 @@ server then gets `pairing_required` and the device does nothing until pairing is
 | Data pin | GPIO 0 to 39 | output pin of the strip |
 | Colour order | GRB, RGB, RBG, GBR, BRG, BGR | order of the colour bytes of the strip (WS2812B: GRB) |
 | Brightness | 1 to 255 | overall brightness (with a gamma correction) |
-| Effect | spectrum, vu, pulse | bars of the spectrum along the strip / level meter / the whole strip pulses |
+| Effect | spectrum, vu, pulse, disco | bars of the spectrum along the strip / level meter / the whole strip pulses / **disco**: colours of the palette along the whole strip that drift with the loudness and jump on a beat, every LED as bright as its band (automatic gain, the high bands lifted); no white flash |
 | Colours | rainbow, fire, ocean, forest, green to red, one colour | palette along the strip; *Hue* picks the one colour |
 | Sensitivity | 10 to 400 % | gain on the data of the server (the noise floor of -53 dB is cut off) |
 | Smoothing | 0 to 100 | how slowly bars fall |

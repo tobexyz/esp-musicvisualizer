@@ -62,6 +62,10 @@ void Renderer::configure(const Settings& settings) {
     smooth_.assign((size_t)s_.ledCount, 0.f);
     peakHold_ = 0;
     loud_ = 0;
+    agc_ = 0;
+    hue_ = 0;
+    kick_ = 0;
+    beatSeen_ = false;
     for (int i = 0; i < 256; i++) gamma_[i] = (uint8_t)(std::pow(i / 255.f, 2.2f) * 255.f + 0.5f);
 }
 
@@ -88,6 +92,56 @@ void Renderer::finish(std::vector<Rgb>& out) {
         c.r = gamma_[byteOf(c.r / 255.f * scale)];
         c.g = gamma_[byteOf(c.g / 255.f * scale)];
         c.b = gamma_[byteOf(c.b / 255.f * scale)];
+    }
+}
+
+// The disco picture: the colours run along the whole strip (they drift with the loudness and jump on a beat), every LED is as bright as its band is
+// loud relative to the loudest band lately (an automatic gain, so that quiet and loud music look alike), the high bands are lifted a little because music
+// is quieter there. No white flash: a beat adds brightness and changes the colours.
+void Renderer::disco(const VizView& view, float dt, float fall, std::vector<Rgb>& out) {
+    const int n = s_.ledCount;
+    const size_t bins = view.spectrum.size();
+    std::vector<float> band(bins, 0.f);
+    float top = 0.f;
+    for (size_t b = 0; b < bins; b++) {
+        float place = bins > 1 ? (float)b / (float)(bins - 1) : 0.f;
+        band[b] = view.spectrum[b] / 65535.f * (1.f + 1.5f * place);
+        top = std::max(top, band[b]);
+    }
+    agc_ = std::max(top, agc_ * std::pow(0.5f, dt / 3.f));  // forgets the loudest band with a half life of three seconds
+    const float ref = std::max(agc_, 0.12f);                 // a quiet passage is not stretched into noise
+    const float life = clamp01(top / 0.05f);                 // 0 in silence: the strip is dark then, with sound at least a glow stays
+
+    bool beat = s_.peakFlash && view.peak > 0.6f;
+    if (beat && !beatSeen_) {
+        hue_ += 47.f;
+        kick_ = 1.f;
+    }
+    beatSeen_ = beat;
+    kick_ *= std::pow(0.5f, dt / 0.12f);
+    hue_ = std::fmod(hue_ + dt * (6.f + 50.f * loud_), 360.f);
+
+    for (int i = 0; i < n; i++) {
+        float place = n > 1 ? (float)i / (float)(n - 1) : 0.f;
+        float at = s_.mirror ? std::fabs(2.f * place - 1.f) : place;  // the place on the axis of the bands and of the colours
+        float v = 0.f;
+        if (bins > 0) {
+            float pos = at * (float)(bins - 1);
+            size_t a = (size_t)pos;
+            size_t c = std::min(a + 1, bins - 1);
+            float f = pos - (float)a;
+            v = band[a] * (1.f - f) + band[c] * f;
+        }
+        float lifted = std::pow(clamp01(v / ref), 0.7f) * s_.gain / 100.f;
+        float target = clamp01(0.10f * life + 0.90f * clamp01(lifted));
+        smooth_[i] = std::max(target, smooth_[i] * fall);
+        float level = clamp01(smooth_[i] + 0.45f * kick_ * life);
+
+        float t = std::fmod(hue_ / 360.f + at * 0.85f, 1.f);
+        if (t < 0.f) t += 1.f;
+        t = 1.f - std::fabs(2.f * t - 1.f);  // up and down, so that the colours have no seam
+        Rgb colour = s_.palette == "single" ? hsv((float)s_.hue + (t - 0.5f) * 140.f, 1.f, 1.f) : paletteColor(s_.palette, s_.hue, t);
+        out[i] = Rgb{(uint8_t)(colour.r * level), (uint8_t)(colour.g * level), (uint8_t)(colour.b * level)};
     }
 }
 
@@ -130,7 +184,13 @@ void Renderer::render(const VizView& view, bool streaming, int64_t nowMicros, st
     }
 
     float loud = levelOf(view.loudness, s_.gain);
-    loud_ = loud > loud_ ? loud : loud_ * fall;
+    loud_ = std::max(loud, loud_ * fall);  // a level that stays the same stays (not: falls and jumps back on every other picture)
+
+    if (s_.mode == "disco") {
+        disco(view, dt, fall, out);
+        finish(out);
+        return;
+    }
 
     if (s_.mode == "pulse") {
         float v = std::pow(loud_, 1.4f);
@@ -189,7 +249,7 @@ void Renderer::render(const VizView& view, bool streaming, int64_t nowMicros, st
         }
     }
     for (int i = 0; i < n; i++) {
-        smooth_[i] = target[i] > smooth_[i] ? target[i] : smooth_[i] * fall;
+        smooth_[i] = std::max(target[i], smooth_[i] * fall);
         float t = n > 1 ? (float)i / (n - 1) : 0.f;
         if (s_.mirror) t = std::fabs((n > 1 ? 2.f * i / (n - 1) : 0.f) - 1.f);
         Rgb c = paletteColor(s_.palette, s_.hue, t);

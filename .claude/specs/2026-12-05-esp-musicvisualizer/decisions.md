@@ -26,6 +26,14 @@ Newest decision wins. **OPEN** entries need the owner.
   audio is analysed on the device.
 - **D11 License: GNU GPL version 3** (owner, 2026-12-05, the same as YAACC). `LICENSE` is the text of the GPL; the third-party parts and their licenses are named in the README.
 - **D12 The first version was pushed to `main` of the empty repository** at the owner's request to set it up; CI results are in `tasks.md`.
+- **D13 The `disco` effect** (owner, 2026-12-12). First run with a YAACC server: the spectrum mode was mostly dark (the bands of music are 40 to 70 dB under full scale; the
+  noise floor of -53 dB and the gamma of 2.2 leave almost nothing) and the flash on beats lightens towards white. Wanted: "a multi colour effect along the whole strip like a disco
+  light based on the music". `Renderer::disco`: the colours of the palette run along the whole strip (ping-pong, no seam; *One colour* spans a range of hues around its hue) and drift
+  with the loudness; a beat (only with *Flash on beats*) jumps the colours by 47 degrees and adds a short brightness kick, never white; every LED is as bright as its band relative to
+  the loudest band of the last seconds (automatic gain, half life 3 s; the high bands lifted by up to 2.5 times because music is quieter there; a power of 0.7 lifts the low values);
+  a glow of 10 % stays while there is sound, silence is dark; *Sensitivity* and *Smoothing* still apply; *Bass in the middle* mirrors it. The server is asked for the spectrum (and the
+  beats if wanted). **Found on the way:** a level that stayed the same fell and jumped back on every other picture (`target > smooth ? target : smooth * fall`, also in the spectrum
+  and in the loudness); it is `max(target, smooth * fall)` now (test `leds_a_steady_level_stays_steady_in_every_mode`). Not seen on a strip.
 
 ## Open points
 - **O1 Hardware.** Nothing was run on a board: the captive portal on real phones, the NeoPixel output with Wi-Fi active, the stack sizes, X25519

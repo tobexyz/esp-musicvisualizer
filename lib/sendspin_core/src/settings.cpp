@@ -79,7 +79,7 @@ bool Settings::apply(const Json& patch, std::string* error) {
     }
     getInt(patch, "brightness", 1, 255, next.brightness, error, bad);
     if (getText(patch, "mode", 16, t, error, bad)) {
-        if (!oneOf(t, {"spectrum", "vu", "pulse"})) return fail(error, "mode must be spectrum, vu or pulse");
+        if (!oneOf(t, {"spectrum", "vu", "pulse", "disco"})) return fail(error, "mode must be spectrum, vu, pulse or disco");
         next.mode = t;
     }
     if (getText(patch, "palette", 16, t, error, bad)) {
@@ -133,7 +133,7 @@ Json Settings::toJson(bool secrets) const {
 VizRequest Settings::request() const {
     VizRequest r;
     r.loudness = true;
-    r.spectrum = mode == "spectrum";
+    r.spectrum = mode == "spectrum" || mode == "disco";
     r.peak = peakFlash || mode == "pulse";
     r.rateMax = rateMax;
     r.bins = bins;

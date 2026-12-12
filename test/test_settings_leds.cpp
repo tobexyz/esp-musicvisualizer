@@ -1,3 +1,6 @@
+#include <algorithm>
+#include <cstdlib>
+
 #include "check.h"
 #include "leds.h"
 #include "settings.h"
@@ -44,7 +47,7 @@ TEST(settings_a_partial_change_keeps_the_rest_and_the_password) {
 
 TEST(settings_a_wrong_value_changes_nothing) {
     const char* bad[] = {"{\"ledCount\":0}", "{\"ledCount\":1001}", "{\"ledCount\":\"60\"}", "{\"ledCount\":60.5}", "{\"brightness\":0}", "{\"brightness\":256}",
-                         "{\"ledPin\":40}", "{\"ledPin\":-1}", "{\"colorOrder\":\"RGBW\"}", "{\"colorOrder\":\"RRR\"}", "{\"mode\":\"disco\"}", "{\"palette\":\"x\"}",
+                         "{\"ledPin\":40}", "{\"ledPin\":-1}", "{\"colorOrder\":\"RGBW\"}", "{\"colorOrder\":\"RRR\"}", "{\"mode\":\"strobe\"}", "{\"palette\":\"x\"}",
                          "{\"hue\":360}", "{\"gain\":9}", "{\"gain\":401}", "{\"smoothing\":101}", "{\"peakFlash\":1}", "{\"idle\":\"on\"}", "{\"rateMax\":9}",
                          "{\"rateMax\":51}", "{\"bins\":7}", "{\"bins\":65}", "{\"deviceName\":\"\"}", "{\"deviceName\":\"a<b\"}", "{\"deviceName\":\"0123456789012345678901234567890123\"}",
                          "[]", "{\"webPassword\":5}"};
@@ -197,6 +200,144 @@ TEST(leds_mirror_puts_the_low_bands_in_the_middle_and_reverse_flips_the_strip) {
     r.render(view(0, {65000, 0, 0, 0}), true, 1000000, out);
     CHECK_EQ(sum(out[8]), first);
     CHECK_EQ(sum(out[0]), 0);
+}
+
+// ---- the disco mode: colours along the whole strip, the brightness follows the music, a beat changes the colours (and never flashes white)
+
+static Settings discoSettings(int leds) {
+    Settings s;
+    s.ledCount = leds;
+    s.brightness = 255;
+    s.mode = "disco";
+    s.palette = "rainbow";
+    s.smoothing = 0;
+    return s;
+}
+
+static int distance(const Rgb& a, const Rgb& b) { return std::abs(a.r - b.r) + std::abs(a.g - b.g) + std::abs(a.b - b.b); }
+
+TEST(settings_know_the_disco_mode_and_ask_the_server_for_the_spectrum_and_for_beats_only_if_wanted) {
+    Settings s;
+    CHECK(s.apply(parse("{\"mode\":\"disco\"}"), nullptr));
+    CHECK_STR(s.mode, "disco");
+    CHECK(s.request().spectrum);
+    s.peakFlash = true;
+    CHECK(s.request().peak);
+    s.peakFlash = false;
+    CHECK(!s.request().peak);
+}
+
+TEST(leds_disco_lights_the_whole_strip_in_many_colours_also_for_quiet_bands) {
+    Settings s = discoSettings(16);
+    sp::Renderer r;
+    r.configure(s);
+    std::vector<Rgb> out;
+    // every band about -42 dB: the spectrum mode shows almost nothing of this
+    r.render(view(30000, std::vector<uint16_t>(8, 17000)), true, 1000000, out);
+    int farthest = 0;
+    for (auto& c : out) {
+        CHECK(sum(c) > 60);
+        for (auto& d : out) farthest = std::max(farthest, distance(c, d));
+    }
+    CHECK(farthest > 300);  // not one colour
+}
+
+TEST(leds_disco_follows_the_loudness_of_the_bands_with_an_automatic_gain) {
+    Settings s = discoSettings(8);
+    std::vector<Rgb> quiet, loud;
+    {
+        sp::Renderer r;
+        r.configure(s);
+        r.render(view(20000, {9000, 3000, 3000, 3000}), true, 1000000, quiet);
+    }
+    {
+        sp::Renderer r;
+        r.configure(s);
+        r.render(view(40000, {45000, 15000, 15000, 15000}), true, 1000000, loud);  // the same picture, five times louder
+    }
+    int q = 0, l = 0;
+    for (int i = 0; i < 8; i++) {
+        q = std::max(q, sum(quiet[i]));
+        l = std::max(l, sum(loud[i]));
+    }
+    CHECK(q > 0 && l > 0);
+    CHECK(q * 10 > l * 7);  // the quiet track is not much darker than the loud one
+    CHECK(sum(loud[0]) > sum(loud[7]));  // the loud band is brighter than the others
+}
+
+TEST(leds_disco_is_dark_without_sound_and_never_white) {
+    Settings s = discoSettings(12);
+    sp::Renderer r;
+    r.configure(s);
+    std::vector<Rgb> out;
+    r.render(view(0, std::vector<uint16_t>(8, 0)), true, 1000000, out);
+    for (auto& c : out) CHECK_EQ(sum(c), 0);
+    // beats and loud music: a colour flash, no LED near white
+    for (int frame = 0; frame < 30; frame++) {
+        r.render(view(60000, std::vector<uint16_t>(8, 60000), frame % 5 == 0 ? 1.f : 0.f), true, 1000000 + frame * 16666, out);
+        for (auto& c : out) {
+            int top = std::max(c.r, std::max(c.g, c.b));
+            int low = std::min(c.r, std::min(c.g, c.b));
+            CHECK(low * 2 <= top);
+        }
+    }
+}
+
+TEST(leds_disco_colours_move_with_time_and_a_beat_changes_them) {
+    Settings s = discoSettings(10);
+    sp::Renderer r;
+    r.configure(s);
+    std::vector<Rgb> first, later, beat, after;
+    auto frame = [&](int64_t at, float peak, std::vector<Rgb>& out) { r.render(view(30000, std::vector<uint16_t>(8, 30000), peak), true, at, out); };
+    frame(1000000, 0.f, first);
+    frame(3000000, 0.f, later);
+    int moved = 0;
+    for (int i = 0; i < 10; i++) moved += distance(first[i], later[i]);
+    CHECK(moved > 100);  // the colours drift along the strip
+    frame(3016666, 1.f, beat);
+    frame(3033333, 0.f, after);
+    int jumped = 0;
+    for (int i = 0; i < 10; i++) jumped += distance(later[i], after[i]);
+    CHECK(jumped > 300);  // a beat jumps to other colours and they stay
+    // without the flash on beats the beats are ignored
+    s.peakFlash = false;
+    sp::Renderer q;
+    q.configure(s);
+    std::vector<Rgb> a, b;
+    q.render(view(30000, std::vector<uint16_t>(8, 30000), 0.f), true, 1000000, a);
+    q.render(view(30000, std::vector<uint16_t>(8, 30000), 1.f), true, 1016666, b);
+    int same = 0;
+    for (int i = 0; i < 10; i++) same += distance(a[i], b[i]);
+    CHECK(same < 150);  // only the slow drift of one picture
+}
+
+TEST(leds_a_steady_level_stays_steady_in_every_mode) {
+    for (const char* mode : {"spectrum", "disco"}) {
+        Settings s = discoSettings(6);
+        s.mode = mode;
+        s.palette = "single";
+        s.peakFlash = false;
+        s.smoothing = 60;
+        sp::Renderer r;
+        r.configure(s);
+        std::vector<Rgb> first, next;
+        r.render(view(30000, std::vector<uint16_t>(4, 40000)), true, 1000000, first);
+        for (int frame = 1; frame < 6; frame++) {
+            r.render(view(30000, std::vector<uint16_t>(4, 40000)), true, 1000000 + frame * 16666, next);
+            for (int i = 0; i < 6; i++) CHECK(sum(next[i]) * 10 >= sum(first[i]) * 9);  // no flicker down by a fifth and up again
+        }
+    }
+}
+
+TEST(leds_disco_mirror_is_symmetrical) {
+    Settings s = discoSettings(9);
+    s.mirror = true;
+    sp::Renderer r;
+    r.configure(s);
+    std::vector<Rgb> out;
+    r.render(view(30000, {40000, 30000, 20000, 10000}), true, 1000000, out);
+    for (int i = 0; i < 4; i++) CHECK_EQ(distance(out[i], out[8 - i]), 0);
+    CHECK(sum(out[4]) > 0);
 }
 
 TEST(leds_brightness_scales_and_gamma_keeps_the_order) {

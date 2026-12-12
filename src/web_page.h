@@ -44,7 +44,7 @@ canvas{width:100%;height:34px;border-radius:6px;background:#000;display:block}
   <div class="row"><label for="brightness">Brightness</label><input id="brightness" type="range" min="1" max="255"><output></output></div>
  </div>
  <div class="card"><h2>Picture</h2>
-  <div class="row"><label for="mode">Effect</label><select id="mode"><option value="spectrum">Spectrum bars</option><option value="vu">Level meter (VU)</option><option value="pulse">Pulse</option></select></div>
+  <div class="row"><label for="mode">Effect</label><select id="mode"><option value="spectrum">Spectrum bars</option><option value="vu">Level meter (VU)</option><option value="pulse">Pulse</option><option value="disco">Disco (colours along the strip)</option></select></div>
   <div class="row"><label for="palette">Colours</label><select id="palette"><option value="rainbow">Rainbow</option><option value="fire">Fire</option><option value="ocean">Ocean</option><option value="forest">Forest</option><option value="vu">Green to red</option><option value="single">One colour</option></select></div>
   <div class="row"><label for="hue">Hue (one colour)</label><input id="hue" type="range" min="0" max="359"><output></output></div>
   <div class="row"><label for="gain">Sensitivity</label><input id="gain" type="range" min="10" max="400"><output></output></div>

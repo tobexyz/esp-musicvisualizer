@@ -18,7 +18,7 @@ Rgb hsv(float hueDegrees, float saturation, float value);
 
 class Renderer {
 public:
-    Renderer() : peakHold_(0), peakHoldAge_(0), loud_(0), last_(0), phase_(0) {}
+    Renderer() : peakHold_(0), peakHoldAge_(0), loud_(0), last_(0), phase_(0), agc_(0), hue_(0), kick_(0), beatSeen_(false) {}
 
     void configure(const Settings& settings);
 
@@ -28,6 +28,7 @@ public:
 private:
     float step(int64_t nowMicros);
     void spectrumPicture(const VizView& view, std::vector<float>& level);
+    void disco(const VizView& view, float dt, float fall, std::vector<Rgb>& out);
     void flash(std::vector<Rgb>& out, float amount);
     void finish(std::vector<Rgb>& out);
 
@@ -38,6 +39,10 @@ private:
     float loud_;
     int64_t last_;
     float phase_;
+    float agc_;       // disco: the loudest band lately (the automatic gain)
+    float hue_;       // disco: where the colours of the strip are, in degrees
+    float kick_;      // disco: the brightness added by the last beat, fading
+    bool beatSeen_;   // disco: the beat of the last picture is not taken twice
     uint8_t gamma_[256];
 };
 
