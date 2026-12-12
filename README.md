@@ -48,6 +48,17 @@ pio device monitor
 The CI of this repository builds all three and attaches `firmware.bin`; a firmware that is already running can be updated in the web UI
 (*System*, *Update*).
 
+**`ModuleNotFoundError: No module named 'intelhex'` while building the bootloader.** This is the PlatformIO installation on your computer, not the
+firmware: the `esptool` that PlatformIO uses needs the Python module `intelhex`, and the Python environment of PlatformIO lacks it. Install it there
+and build again (`pio system info` shows which Python PlatformIO uses; on Linux it is normally `~/.platformio/penv`):
+
+```
+~/.platformio/penv/bin/python -m pip install intelhex
+```
+
+If other modules are missing as well, `pio upgrade` and `pio pkg update -g` update PlatformIO and its packages; deleting `~/.platformio/penv` makes
+PlatformIO create a fresh Python environment (the platforms and packages in `~/.platformio` are kept).
+
 ## First start
 
 1. Power the device. It looks for the Wi-Fi network that was stored; there is none the first time.
