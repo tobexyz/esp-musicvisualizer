@@ -14,9 +14,10 @@
 #include <cstring>
 #include <fstream>
 
-#include "base64.h"
+#include "sp_base64.h"
 #include "curve25519.h"
 #include "leds.h"
+#include "role_visualizer.h"
 #include "session.h"
 #include "settings.h"
 #include "ws.h"
@@ -87,13 +88,14 @@ int main(int argc, char** argv) {
     settings.allowUnpaired = unpaired;
     sp::SessionConfig cfg;
     cfg.name = settings.deviceName;
-    cfg.request = settings.request();
     cfg.allowUnpaired = settings.allowUnpaired;
     fillRandom(cfg.staticPrivate, 32);
     sp::x25519Base(cfg.staticPublic, cfg.staticPrivate);
     Hooks hooks;
     hooks.fd = fd;
     sp::Session session(cfg, hooks);
+    sp::VisualizerRole viz(settings.request(), 24 * 1024);
+    session.addRole(&viz);
     sp::Renderer renderer;
     renderer.configure(settings);
     std::vector<sp::Rgb> leds;
@@ -125,8 +127,8 @@ int main(int argc, char** argv) {
         int64_t now = nowMicros();
         if (now - lastStatus >= 1000000) {
             lastStatus = now;
-            sp::VizView v = session.view();
-            renderer.render(v, session.visualizing(), now, leds);
+            sp::VizView v = viz.view();
+            renderer.render(v, viz.visualizing(), now, leds);
             printf("STATUS phase=%d server=%s role=%d playback=%d clock=%d loud=%d bins=%zu spec0=%d peak=%.2f frames=%u led0=%d,%d,%d\n", (int)session.phase(),
                    session.serverName().c_str(), session.roleActive(), session.playback(), session.hasClock(), v.loudness, v.spectrum.size(),
                    v.spectrum.empty() ? -1 : v.spectrum[0], v.peak, session.frames(), leds[0].r, leds[0].g, leds[0].b);

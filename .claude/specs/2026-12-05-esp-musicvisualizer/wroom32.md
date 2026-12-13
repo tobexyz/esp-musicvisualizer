@@ -10,7 +10,7 @@ of the code and of the CI build of 2026-12-05 (commit `8e04a68`, all firmware jo
 
 - **Fits.** The CI build uses 48 340 bytes of 327 680 bytes of static RAM (14.8 %) and 955 201 bytes of 1 310 720 bytes of the default app partition
   (72.9 %). The module has 4 MB flash; no PSRAM is needed.
-- **Default pin.** The strip data pin defaults to GPIO 16 (`lib/sendspin_core/src/settings.h`). It is free on a WROOM-32. (On a WROVER module GPIO 16
+- **Default pin.** The strip data pin defaults to GPIO 16 (`lib/viz_core/src/settings.h`). It is free on a WROOM-32. (On a WROVER module GPIO 16
   and 17 are used by the PSRAM, so the default would be wrong there.)
 - **BOOT button.** GPIO 0 (`web_server.cpp`, `kButtonPin`) is the BOOT button of the development boards; the reset to the setup network uses it.
 - **Tasks.** The Sendspin task has a stack of 12 288 bytes on core 0, the LED task 4 096 bytes on core 1 (`xTaskCreatePinnedToCore`); both are only

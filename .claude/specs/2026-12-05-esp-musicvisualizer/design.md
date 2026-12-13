@@ -2,7 +2,7 @@
 
 ## Layout
 ```
-lib/sendspin_core/src   plain C++17, no Arduino/IDF includes (host-tested)
+lib/viz_core/src        plain C++17, no Arduino/IDF includes (host-tested): the settings and the picture. The Sendspin protocol is the library esp-sendspin-core (own repository)
   hash, curve25519, chachapoly, base64   primitives, written here (no library): SHA-1 (WebSocket), SHA-256, HMAC, Noise HKDF, X25519 (TweetNaCl style),
                                          ChaCha20-Poly1305, base64/base64url
   noise      Noise_KKpsk2_25519_ChaChaPoly_SHA256, responder, and the transport mode (implicit 64 bit counters)
@@ -15,8 +15,8 @@ lib/sendspin_core/src   plain C++17, no Arduino/IDF includes (host-tested)
   leds       the picture (spectrum, vu, pulse), palettes, smoothing, flash, gamma
 src/        Arduino glue (ESP32): store (NVS), state (shared, mutexes), led_output (task, Adafruit NeoPixel), sendspin_server (listener, socket loop),
             wifi_manager (station, access point, captive DNS, mDNS), web_server + web_page.h (UI and JSON API), main
-test/       C++ tests (own tiny harness, CMake), a Noise initiator and a fake server (`fake_server.h`), vectors from Python (`gen_vectors.py`)
-tools/      noise_cli + noise_interop.py (interop with `noiseprotocol`), esp_sim (the client on a TCP socket)
+test/       C++ tests of the settings and the picture (own tiny harness, CMake); the tests of the protocol are in esp-sendspin-core
+tools/      esp_sim (the client on a TCP socket); noise_cli and the interop test are in esp-sendspin-core
 ```
 
 ## The protocol as implemented

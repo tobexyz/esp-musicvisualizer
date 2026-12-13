@@ -48,3 +48,10 @@ Newest decision wins. **OPEN** entries need the owner.
 - **O4 The device dialing out** (D2).
 - **O5 RGBW strips and other chips** (SK6812 RGBW, APA102): the settings know only three-colour 800 kHz strips.
 - **O6 The beat type.** The device ignores `beat` (the YAACC server does not send it); a server that sends it could drive a pulse on the bar line.
+
+## 2026-12-14: the protocol moved to esp-sendspin-core; the best access point
+
+`lib/sendspin_core` (the protocol) is now the library esp-sendspin-core, a separate repository shared with esp-speaker (it is taken by PlatformIO from git, branch `feat/flac` until a release
+is tagged). The visualizer is a role of its session (`VisualizerRole`); the settings and the renderer stay here, in `lib/viz_core`. The header `base64.h` is `sp_base64.h` in the library (it hid the
+`base64.h` of the Arduino core). The Wi-Fi manager got what the speaker learned: at the connection the strongest access point of the network is taken, and a device with a weak signal moves to a clearly
+stronger one of the same network (not while music plays). The tests of the protocol (crypto, Noise interoperability, session) are in the library's repository.

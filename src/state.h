@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "leds.h"
-#include "session.h"
+#include "role_visualizer.h"
 #include "settings.h"
 
 namespace state {
@@ -46,9 +46,9 @@ struct Link {
     std::string lastClose;
     std::string clientId;
 };
-/// The session that is running now (null if none); the LED task reads its picture through {@link picture}.
-void setSession(sp::Session* session);
-/// The owner of the session calls this around every use of it (onMessage, tick).
+/// The visualizer role of the session that is running now (null if none); the LED task reads its picture through {@link picture}.
+void setVisualizer(sp::VisualizerRole* role);
+/// The owner of the session calls this around every use of the session and its role (onMessage, tick).
 SemaphoreHandle_t sessionMutex();
 void publishLink(const Link& link);
 Link link();
