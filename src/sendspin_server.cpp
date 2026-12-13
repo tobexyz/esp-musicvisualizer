@@ -93,6 +93,7 @@ void serve(WiFiClient client) {
             sp::Settings settings = state::settings();
             sp::SessionConfig cfg;
             cfg.name = settings.deviceName;
+            cfg.productName = "esp-musicvisualizer";
             cfg.softwareVersion = FW_VERSION;
             memcpy(cfg.staticPrivate, gPrivate, 32);
             memcpy(cfg.staticPublic, gPublic, 32);

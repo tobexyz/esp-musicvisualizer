@@ -1,6 +1,6 @@
 # esp-musicvisualizer
 
-An ESP32 that shows the music of a [Sendspin](https://www.sendspin-audio.com/) server on an RGB LED strip.
+An ESP32 that shows the music of a [Sendspin](https://www.sendspin-audio.com/) server on an RGB LED strip: a visualizer for Sendspin.
 
 The device is a Sendspin **client with the `visualizer@v1` role** and nothing else. A server that has the role (the
 [YAACC](https://github.com/tobexyz/yaacc-code) Sendspin server does, see its issue 356) analyses the audio it plays and sends the result to
@@ -176,6 +176,14 @@ The library esp-sendspin-core is taken from a folder `../esp-sendspin-core` if t
 (crypto, Noise, session, roles) run in its repository.
 `build/esp_sim <port>` runs the client (session, renderer) on a computer on a TCP socket; it is the partner of the check against a real server:
 start it, point a Sendspin server at `127.0.0.1:<port>` and watch the `STATUS` lines.
+
+## Trademarks
+
+Sendspin is a trademark of the Open Home Foundation. This project is independent: it is not affiliated with, endorsed by or certified by the Open Home Foundation. It implements the open
+Sendspin protocol and names it to say what it is compatible with (see the [trademark policy](https://github.com/Sendspin/spec/blob/main/TRADEMARKS.md)); the identifiers of the protocol such as the
+mDNS type `_sendspin._tcp` are part of the protocol. ESP32 is a trademark of Espressif Systems, Arduino of its owner, Adafruit and NeoPixel of Adafruit Industries, Wi-Fi of the Wi-Fi Alliance. All other names are the property of their owners.
+
+The libraries that the firmware contains and their licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## License
 
