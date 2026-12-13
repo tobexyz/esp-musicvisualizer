@@ -4,7 +4,9 @@
 #include <esp_system.h>
 #include <esp_timer.h>
 
-#include "base64.h"
+#include "role_visualizer.h"
+#include "session.h"
+#include "sp_base64.h"
 #include "state.h"
 #include "store.h"
 #include "ws.h"
@@ -91,14 +93,16 @@ void serve(WiFiClient client) {
             sp::Settings settings = state::settings();
             sp::SessionConfig cfg;
             cfg.name = settings.deviceName;
+            cfg.productName = "esp-musicvisualizer";
             cfg.softwareVersion = FW_VERSION;
             memcpy(cfg.staticPrivate, gPrivate, 32);
             memcpy(cfg.staticPublic, gPublic, 32);
             cfg.allowUnpaired = settings.allowUnpaired;
-            cfg.request = settings.request();
             sp::Session session(cfg, hooks);
+            sp::VisualizerRole viz(settings.request(), 24 * 1024);
+            session.addRole(&viz);
             sp::WsReader reader(1 << 16);
-            state::setSession(&session);  // takes the lock of the session by itself
+            state::setVisualizer(&viz);  // takes the lock of the session by itself
             {
                 state::Guard g(state::sessionMutex());
                 session.start();
@@ -164,7 +168,7 @@ void serve(WiFiClient client) {
             } else {
                 link.lastClose = "closed by the server";
             }
-            state::setSession(nullptr);  // the LED task does not read the session after this
+            state::setVisualizer(nullptr);  // the LED task does not read the role after this
         }
     }
     client.stop();

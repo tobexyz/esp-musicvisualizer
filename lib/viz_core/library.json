@@ -1,0 +1,9 @@
+{
+  "name": "viz_core",
+  "version": "0.2.0",
+  "description": "What is specific to the music visualizer: the settings (and their validation) and the renderer that turns the data of the server into the picture of the strip. Plain C++17, tested on the computer.",
+  "license": "GPL-3.0-or-later",
+  "frameworks": "*",
+  "platforms": "*",
+  "dependencies": [{ "name": "esp-sendspin-core" }]
+}

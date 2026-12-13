@@ -38,7 +38,7 @@ a strip behind the television or on a shelf that dances to what plays.
   ("unpaired"), which a server admits only if the client's `unpaired_access` says so.
 - The YAACC server serves the visualizer role only on the encrypted wire and only with the `playback` activity.
 - The toolchain of the ESP32 could not be downloaded in the session that wrote this (the sandbox allows only some hosts): the firmware (`src/`) was
-  written without being compiled; the CI was the compiler (it compiled for ESP32 and ESP32-S3 at the first try). `lib/sendspin_core` is plain C++17 and is built and run on the computer.
+  written without being compiled; the CI was the compiler (it compiled for ESP32 and ESP32-S3 at the first try). `lib/viz_core` and the library esp-sendspin-core are plain C++17 and are built and run on the computer.
 
 ## Acceptance
 - A. The cryptographic primitives equal independent implementations on generated and RFC vectors; the Noise responder interoperates with the

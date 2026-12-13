@@ -10,7 +10,7 @@ SemaphoreHandle_t gSessionMutex;
 SemaphoreHandle_t gLinkMutex;
 sp::Settings gSettings;
 uint32_t gVersion = 1;
-sp::Session* gSession = nullptr;
+sp::VisualizerRole* gViz = nullptr;
 Link gLink;
 std::vector<sp::Rgb> gPreview;
 sp::Rgb gTestColor;
@@ -50,9 +50,9 @@ void resetSettings() {
     gVersion++;
 }
 
-void setSession(sp::Session* session) {
+void setVisualizer(sp::VisualizerRole* role) {
     Guard g(gSessionMutex);
-    gSession = session;
+    gViz = role;
 }
 
 SemaphoreHandle_t sessionMutex() { return gSessionMutex; }
@@ -70,9 +70,9 @@ Link link() {
 sp::VizView picture(bool& streaming) {
     Guard g(gSessionMutex);
     streaming = false;
-    if (gSession == nullptr) return sp::VizView();
-    sp::VizView v = gSession->view();
-    streaming = gSession->visualizing();
+    if (gViz == nullptr) return sp::VizView();
+    sp::VizView v = gViz->view();
+    streaming = gViz->visualizing();
     return v;
 }
 
