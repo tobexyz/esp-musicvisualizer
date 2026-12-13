@@ -51,7 +51,6 @@ Newest decision wins. **OPEN** entries need the owner.
 
 ## 2026-12-14: the protocol moved to esp-sendspin-core; the best access point
 
-`lib/sendspin_core` (the protocol) is now the library esp-sendspin-core, a separate repository shared with esp-speaker (it is taken by PlatformIO from git, branch `feat/flac` until a release
-is tagged). The visualizer is a role of its session (`VisualizerRole`); the settings and the renderer stay here, in `lib/viz_core`. The header `base64.h` is `sp_base64.h` in the library (it hid the
+`lib/sendspin_core` (the protocol) is now the library esp-sendspin-core, a separate repository shared with esp-speaker (PlatformIO takes it from the `main` branch on git). The visualizer is a role of its session (`VisualizerRole`); the settings and the renderer stay here, in `lib/viz_core`. The header `base64.h` is `sp_base64.h` in the library (it hid the
 `base64.h` of the Arduino core). The Wi-Fi manager got what the speaker learned: at the connection the strongest access point of the network is taken, and a device with a weak signal moves to a clearly
 stronger one of the same network (not while music plays). The tests of the protocol (crypto, Noise interoperability, session) are in the library's repository.
