@@ -44,7 +44,7 @@ jobs:
         run: pip install platformio
       - name: Build
         run: pio run -e ${{ matrix.env }}
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: firmware-${{ matrix.env }}
           path: .pio/build/${{ matrix.env }}/firmware.bin
