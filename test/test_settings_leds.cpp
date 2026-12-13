@@ -360,6 +360,48 @@ TEST(leds_brightness_scales_and_gamma_keeps_the_order) {
     CHECK_EQ(previous, 255);
 }
 
+TEST(leds_the_preview_for_the_screen_is_the_picture_before_the_gamma_of_the_strip) {
+    // the strip needs a gamma curve; a screen has its own: the web UI must not show the corrected values (they look far too dark)
+    Settings s;
+    s.ledCount = 3;
+    s.brightness = 128;
+    s.palette = "single";
+    s.hue = 0;
+    s.peakFlash = false;
+    s.smoothing = 0;
+    sp::Renderer r;
+    r.configure(s);
+    std::vector<Rgb> out;
+    r.render(view(65535, {65535, 65535}), true, 1000000, out);
+    const std::vector<Rgb>& shown = r.preview();
+    CHECK_EQ(shown.size(), (size_t)3);
+    CHECK(out[0].r > 0 && out[0].r < 70);  // (128/255)^2.2 of full: what the strip gets
+    CHECK(shown[0].r > 120 && shown[0].r <= 130);  // 128/255 of full: what the screen shows
+    CHECK(shown[0].g == 0 && shown[0].b == 0);
+    s.brightness = 255;
+    r.configure(s);
+    r.render(view(65535, {65535, 65535}), true, 1016666, out);
+    CHECK_EQ(r.preview()[0].r, 255);
+    CHECK_EQ(out[0].r, 255);
+}
+
+TEST(leds_the_idle_picture_has_a_preview_too) {
+    Settings s;
+    s.ledCount = 4;
+    sp::Renderer r;
+    r.configure(s);
+    std::vector<Rgb> out;
+    sp::VizView none;
+    r.render(none, false, 1000000, out);
+    CHECK_EQ(r.preview().size(), (size_t)4);
+    int shown = 0, sent = 0;
+    for (size_t i = 0; i < 4; i++) {
+        shown += sum(r.preview()[i]);
+        sent += sum(out[i]);
+    }
+    CHECK(shown > sent);
+}
+
 TEST(leds_idle_shows_the_chosen_picture_without_music) {
     Settings s;
     s.ledCount = 5;

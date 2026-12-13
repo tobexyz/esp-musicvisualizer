@@ -34,11 +34,14 @@ Newest decision wins. **OPEN** entries need the owner.
   a glow of 10 % stays while there is sound, silence is dark; *Sensitivity* and *Smoothing* still apply; *Bass in the middle* mirrors it. The server is asked for the spectrum (and the
   beats if wanted). **Found on the way:** a level that stayed the same fell and jumped back on every other picture (`target > smooth ? target : smooth * fall`, also in the spectrum
   and in the loudness); it is `max(target, smooth * fall)` now (test `leds_a_steady_level_stays_steady_in_every_mode`). Not seen on a strip.
+- **D14 The preview in the web UI is the picture before the gamma of the strip** (owner, 2026-12-13: "the strip display in the browser is too dark"). The renderer's output has the brightness
+  and a gamma curve of 2.2 for the LEDs; a screen has its own gamma, so the corrected values were darkened twice. `Renderer::preview()` is the same picture after the brightness and before the
+  gamma; the web UI draws that (a test picture, which is written to the strip as it is, is drawn as it is). Test `leds_the_preview_for_the_screen_is_the_picture_before_the_gamma_of_the_strip`.
 
 ## Open points
-- **O1 Hardware.** Run on a real classic ESP32 (`esp32dev`, WROOM-32) by the owner on 2026-12-13: built, flashed, the web UI and the strip work and a YAACC server drives it (the
-  first run also showed the dark spectrum picture, see D13). Not measured or not reported yet: the ESP32-S3 and ESP32-C3, X25519 time and the free heap, the memory with a long strip
-  (1000 LEDs is accepted by the settings), the captive portal on real phones, mDNS announcements after the access point closes.
+- **O1 Hardware.** Run on a real classic ESP32 (`esp32dev`, WROOM-32) by the owner on 2026-12-13: built, flashed, the captive portal, the web UI and a strip of 100 LEDs work and a YAACC
+  server drives it (the first run also showed the dark spectrum picture, see D13, and a web preview that was far too dark, see D14). Not measured or not reported yet: the ESP32-S3 and
+  ESP32-C3, the X25519 time, the memory with a long strip (1000 LEDs is accepted by the settings), mDNS announcements after the access point closes.
   The review for the classic ESP32 (WROOM-32), the pins that cannot work and the first-run checklist are in `wroom32.md` (idea, not implemented).
 - **O2 Pairing** (D3).
 - **O3 Other servers.** Music Assistant's use of the visualizer role is unknown; the device was tested only against the YAACC hub and the test server.

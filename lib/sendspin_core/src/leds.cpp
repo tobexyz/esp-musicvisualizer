@@ -88,10 +88,16 @@ void Renderer::flash(std::vector<Rgb>& out, float amount) {
 void Renderer::finish(std::vector<Rgb>& out) {
     if (s_.reverse) std::reverse(out.begin(), out.end());
     float scale = s_.brightness / 255.f;
+    preview_.resize(out.size());
+    size_t at = 0;
     for (auto& c : out) {
-        c.r = gamma_[byteOf(c.r / 255.f * scale)];
-        c.g = gamma_[byteOf(c.g / 255.f * scale)];
-        c.b = gamma_[byteOf(c.b / 255.f * scale)];
+        Rgb& shown = preview_[at++];
+        shown.r = byteOf(c.r / 255.f * scale);  // what a screen shows: it has a gamma curve of its own
+        shown.g = byteOf(c.g / 255.f * scale);
+        shown.b = byteOf(c.b / 255.f * scale);
+        c.r = gamma_[shown.r];                  // what the strip needs
+        c.g = gamma_[shown.g];
+        c.b = gamma_[shown.b];
     }
 }
 

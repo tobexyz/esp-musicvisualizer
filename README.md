@@ -19,7 +19,7 @@ the device: the loudness, a spectrum in bands, and the beats. The device draws t
   (the clock of the server is estimated like the specification asks), so the strip is in step with the speakers.
 
 > **Status.** The protocol and the picture are tested on a computer, including against the real YAACC server. The firmware **runs on a real board**: it
-> was built, flashed and used on a classic ESP32 (`esp32dev`, a WROOM-32 module) with a LED strip, and works with a YAACC server. The ESP32-S3 and ESP32-C3
+> was built, flashed and used on a classic ESP32 (`esp32dev`, a WROOM-32 module) with a strip of 100 LEDs; the captive portal and the web UI work, and a YAACC server drives it. The ESP32-S3 and ESP32-C3
 > are built by the CI but have not been run on a board yet.
 
 ## What you need

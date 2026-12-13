@@ -22,6 +22,10 @@ public:
 
     void configure(const Settings& settings);
 
+    /// The last picture as a screen shows it: the same colours before the gamma curve of the strip (which a screen applies itself), the brightness setting
+    /// applied. For the web UI.
+    const std::vector<Rgb>& preview() const { return preview_; }
+
     /// Renders one picture. @param streaming whether the server streams visualizer data now @param nowMicros any steady clock
     void render(const VizView& view, bool streaming, int64_t nowMicros, std::vector<Rgb>& out);
 
@@ -34,6 +38,7 @@ private:
 
     Settings s_;
     std::vector<float> smooth_;
+    std::vector<Rgb> preview_;
     float peakHold_;
     float peakHoldAge_;
     float loud_;

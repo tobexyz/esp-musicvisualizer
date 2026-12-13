@@ -13,5 +13,6 @@
 - [ ] 11. Pairing (O2).
 - [ ] 12. The device dialing a server (O4); RGBW strips (O5).
 - [x] 13. License: GPL 3 (D11).
+- [x] 16. The preview of the web UI is drawn before the gamma curve of the strip (D14); tests first.
 - [x] 15. Disco effect (owner, 2026-12-12, after the first run: the spectrum bars were mostly dark and flashed nearly white): mode `disco`, tests first, see D13. Not seen on a strip yet.
 - [ ] 14. *Idea, not decided:* classic ESP32 (WROOM-32) review and the pin check, see `wroom32.md` (owner, 2026-12-08: not needed at the moment).

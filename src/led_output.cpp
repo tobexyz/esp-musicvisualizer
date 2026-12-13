@@ -41,19 +41,21 @@ void task(void*) {
             strip->show();
         }
         sp::Rgb test;
+        const std::vector<sp::Rgb>* shown = &out;  // what the web UI draws: the picture before the gamma curve of the strip
         if (state::testActive(test)) {
             out.assign((size_t)settings.ledCount, test);
         } else {
             bool streaming = false;
             sp::VizView view = state::picture(streaming);
             renderer.render(view, streaming, esp_timer_get_time(), out);
+            shown = &renderer.preview();
         }
         for (size_t i = 0; i < out.size(); i++) strip->setPixelColor((uint16_t)i, out[i].r, out[i].g, out[i].b);
         strip->show();
         uint32_t now = millis();
         if (now - previewAt >= 200) {  // the web UI draws the strip
             previewAt = now;
-            state::publishPreview(out);
+            state::publishPreview(*shown);
         }
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(16));
     }
