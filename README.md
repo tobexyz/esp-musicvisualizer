@@ -18,8 +18,9 @@ the device: the loudness, a spectrum in bands, and the beats. The device draws t
 * **The picture follows the music in time**: the server sends the data ahead and the device shows each frame at the moment it belongs to
   (the clock of the server is estimated like the specification asks), so the strip is in step with the speakers.
 
-> **Status.** The protocol and the picture are tested on a computer, including against the real YAACC server. The firmware itself (Wi-Fi,
-> captive portal, web UI, LED output) is built by the CI for the ESP32, ESP32-S3 and ESP32-C3 but **has not been run on a board yet**.
+> **Status.** The protocol and the picture are tested on a computer, including against the real YAACC server. The firmware **runs on a real board**: it
+> was built, flashed and used on a classic ESP32 (`esp32dev`, a WROOM-32 module) with a LED strip, and works with a YAACC server. The ESP32-S3 and ESP32-C3
+> are built by the CI but have not been run on a board yet.
 
 ## What you need
 
@@ -152,7 +153,8 @@ Tasks: the Arduino `loop()` (core 1) serves the web UI and the Wi-Fi; the LED ta
 * **One server at a time**; a second connection is closed at once.
 * **No audio, no beat tracking on the device**: all the analysis is the server's; `beat` frames are not used (the `peak` type is).
 * The unencrypted older wire of Sendspin is not supported.
-* Not run on a board yet (see the status above).
+* Run on a classic ESP32 only; the ESP32-S3 and ESP32-C3 builds are untested on a board (see the status above). Not measured yet: the time of the handshake, the
+  free memory with a long strip.
 
 ## Tests
 

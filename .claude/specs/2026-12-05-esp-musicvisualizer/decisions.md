@@ -36,8 +36,9 @@ Newest decision wins. **OPEN** entries need the owner.
   and in the loudness); it is `max(target, smooth * fall)` now (test `leds_a_steady_level_stays_steady_in_every_mode`). Not seen on a strip.
 
 ## Open points
-- **O1 Hardware.** Nothing was run on a board: the captive portal on real phones, the NeoPixel output with Wi-Fi active, the stack sizes, X25519
-  time, the memory with a long strip (1000 LEDs is accepted by the settings), mDNS announcements after the access point closes.
+- **O1 Hardware.** Run on a real classic ESP32 (`esp32dev`, WROOM-32) by the owner on 2026-12-13: built, flashed, the web UI and the strip work and a YAACC server drives it (the
+  first run also showed the dark spectrum picture, see D13). Not measured or not reported yet: the ESP32-S3 and ESP32-C3, X25519 time and the free heap, the memory with a long strip
+  (1000 LEDs is accepted by the settings), the captive portal on real phones, mDNS announcements after the access point closes.
   The review for the classic ESP32 (WROOM-32), the pins that cannot work and the first-run checklist are in `wroom32.md` (idea, not implemented).
 - **O2 Pairing** (D3).
 - **O3 Other servers.** Music Assistant's use of the visualizer role is unknown; the device was tested only against the YAACC hub and the test server.

@@ -1,7 +1,7 @@
 # Idea: the classic ESP32 (ESP32-WROOM-32) as the first board
 
-**Status: idea, not implemented** (owner, 2026-12-08: not needed at the moment; written down so that it is not lost). Nothing here was run on a
-board (see O1 in `decisions.md`).
+**Status: idea, not implemented** (owner, 2026-12-08: not needed at the moment; written down so that it is not lost). The firmware runs on a real WROOM-32 board (owner, 2026-12-13, see O1 in
+`decisions.md`); the checks listed below as unchecked were not reported.
 
 ## Where the firmware stands for this board
 
