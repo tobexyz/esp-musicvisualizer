@@ -45,6 +45,7 @@ struct Link {
     uint32_t frames = 0;
     std::string lastClose;
     std::string clientId;
+    bool paired = false;  // the session is keyed by a long-term PSK (the server is paired with this device)
 };
 /// The visualizer role of the session that is running now (null if none); the LED task reads its picture through {@link picture}.
 void setVisualizer(sp::VisualizerRole* role);

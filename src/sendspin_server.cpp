@@ -7,6 +7,7 @@
 #include "role_visualizer.h"
 #include "session.h"
 #include "sp_base64.h"
+#include "pairing.h"
 #include "state.h"
 #include "store.h"
 #include "ws.h"
@@ -19,6 +20,7 @@ uint8_t gPrivate[32];
 uint8_t gPublic[32];
 std::string gClientId;
 WiFiServer gServer(kPort);
+volatile bool gDrop = false;  // set by the web server task when a pairing changed, read by the serving task
 
 class Hooks : public sp::SessionHooks {
 public:
@@ -28,6 +30,7 @@ public:
     void sendBinary(const uint8_t* data, size_t len) override { write(sp::wsFrame(sp::kOpBinary, data, len)); }
     int64_t nowMicros() override { return esp_timer_get_time(); }
     void randomBytes(uint8_t* out, size_t len) override { esp_fill_random(out, len); }
+    void recordsChanged() override { pairing::saveRecords(); }
     void writeRaw(const std::vector<uint8_t>& bytes) { write(bytes); }
     bool failed() const { return failed_; }
 
@@ -98,6 +101,9 @@ void serve(WiFiClient client) {
             memcpy(cfg.staticPrivate, gPrivate, 32);
             memcpy(cfg.staticPublic, gPublic, 32);
             cfg.allowUnpaired = settings.allowUnpaired;
+            memcpy(cfg.pairingPsk, pairing::pairingPsk(), 32);
+            cfg.hasPairingPsk = true;
+            cfg.records = &pairing::records();
             sp::Session session(cfg, hooks);
             sp::VisualizerRole viz(settings.request(), 24 * 1024);
             session.addRole(&viz);
@@ -111,6 +117,10 @@ void serve(WiFiClient client) {
             uint32_t lastPublish = 0;
             bool ended = false;
             while (!ended && client.connected() && !hooks.failed()) {
+                if (gDrop) {  // a pairing was removed or the pairing key renewed on the page: the server has to connect again
+                    gDrop = false;
+                    break;
+                }
                 int avail = client.available();
                 if (avail > 0) {
                     uint8_t buf[1024];
@@ -147,6 +157,7 @@ void serve(WiFiClient client) {
                     static const char* names[] = {"idle", "waiting for server/init", "handshaking", "waiting for hello", "waiting for activation", "active", "closed"};
                     link.phase = names[(int)session.phase()];
                     link.server = session.serverName();
+                    link.paired = session.paired();
                     link.role = session.roleActive();
                     link.playback = session.playback();
                     link.clock = session.hasClock();
@@ -196,6 +207,8 @@ void task(void*) {
 }
 
 }  // namespace
+
+void dropConnection() { gDrop = true; }
 
 const char* clientId() { return gClientId.c_str(); }
 

@@ -60,12 +60,28 @@ void loadIdentity(uint8_t priv[32], uint8_t pub[32]) {
     sp::x25519Base(pub, priv);
 }
 
+String getString(const char* key, const char* fallback) {
+    Preferences p;
+    if (!p.begin(kNs, true)) return String(fallback);
+    String text = p.getString(key, fallback);
+    p.end();
+    return text;
+}
+
+void putString(const char* key, const String& value) {
+    Preferences p;
+    if (!p.begin(kNs, false)) return;
+    p.putString(key, value);
+    p.end();
+}
+
 void factoryReset() {
     Preferences p;
     if (!p.begin(kNs, false)) return;
     p.remove("settings");
     p.remove("ssid");
     p.remove("pass");
+    p.remove("pairrec");  // the pairings go with a factory reset; the identity and the pairing key stay
     p.end();
 }
 

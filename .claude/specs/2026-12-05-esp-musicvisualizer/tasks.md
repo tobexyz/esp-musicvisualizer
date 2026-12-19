@@ -10,7 +10,7 @@
 - [x] 8. Firmware glue: NVS store, shared state, LED task, Sendspin listener + mDNS, Wi-Fi manager with access point and captive DNS, web server and page, main.
 - [x] 9. CI builds the firmware: ESP32 and ESP32-S3 compiled at the first try, ESP32-C3 needed `-DARDUINO_USB_MODE=1` for `Serial` (fixed). Compiling is not running: see 10.
 - [x] 10. First run on a board (O1): **done on a classic ESP32 by the owner, 2026-12-13**: flashed, web UI, strip output and a YAACC server driving it work. Still to do: measure the handshake time and the free heap, a long strip, the captive portal on phones, the S3 and C3 chips.
-- [ ] 11. Pairing (O2).
+- [~] 11. Pairing (O2): **Pairing PSK done 2026-12-19** (branch feat/pairing, core `feat/pairing`); code pairing open.
 - [ ] 12. The device dialing a server (O4); RGBW strips (O5).
 - [x] 13. License: GPL 3 (D11).
 - [x] 16. The preview of the web UI is drawn before the gamma curve of the strip (D14); tests first.

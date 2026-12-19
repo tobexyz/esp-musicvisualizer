@@ -86,79 +86,20 @@ The device is announced as `_sendspin._tcp` (port 8928, path `/sendspin`) and wa
 * **Other servers**: any server that implements the `visualizer@v1` role of the Sendspin specification can use the device. A server that
   does not has nothing to send, and the strip shows the idle picture.
 
-The device is **not paired**: it uses the *unpaired access* of the protocol (the connection is encrypted, but nobody proves who the server
-is, so any device on your network could drive the strip. It can show nothing but light). *System > Allow any server* switches that off: a
-server then gets `pairing_required` and the device does nothing until pairing is implemented (see *Limits*).
+By default the device uses the *unpaired access* of the protocol: the connection is encrypted, but nobody proves who the server is, so any device on your network could drive the strip
+(it can show nothing but light). To let only your server drive it, **pair** it, then switch *System > Allow any server* off:
 
-## Settings
+1. *System* tab, **Pairing** card: copy the **token** (`SP:0...`).
+2. Enter it at the server (YAACC: *Settings > Sendspin*, paired devices, add; or any server that supports the pairing PSK method).
+3. The *Status* tab shows *Session: paired (long-term key)*. The device keeps up to 8 pairings; **Unpair** on the card removes one, which also ends that connection.
 
-| Setting | Range | Meaning |
-|---|---|---|
-| LEDs | 1 to 1000 | length of the strip (see [docs/wiring.md](docs/wiring.md) for the limits) |
-| Data pin | GPIO 0 to 39 | output pin of the strip |
-| Colour order | GRB, RGB, RBG, GBR, BRG, BGR | order of the colour bytes of the strip (WS2812B: GRB) |
-| Brightness | 1 to 255 | overall brightness (with a gamma correction) |
-| Effect | spectrum, vu, pulse, disco | bars of the spectrum along the strip / level meter / the whole strip pulses / **disco**: colours of the palette along the whole strip that drift with the loudness and jump on a beat, every LED as bright as its band (automatic gain, the high bands lifted); no white flash |
-| Colours | rainbow, fire, ocean, forest, green to red, one colour | palette along the strip; *Hue* picks the one colour |
-| Sensitivity | 10 to 400 % | gain on the data of the server (the noise floor of -53 dB is cut off) |
-| Smoothing | 0 to 100 | how slowly bars fall |
-| Flash on beats | on/off | brightens the strip on the beats the server detects |
-| Bass in the middle | on/off | the spectrum is mirrored around the middle |
-| Reverse direction | on/off | the strip is mounted the other way round |
-| Without music | dim, rainbow, off | the idle picture |
-| Updates per second | 10 to 50 | what the device asks the server for (the server may send fewer) |
-| Spectrum bands | 8 to 64 | the number of bands asked for |
-| Name | | the name for the network, mDNS and the server's list |
-| Allow any server | on/off | the unpaired access, on by default |
-| Web password | | HTTP basic authentication, user `admin`; none by default |
+The token is a secret of the device; **New token** replaces it and does not unpair the servers that are paired. A factory reset erases the pairings and keeps the token.
 
-The web UI has no TLS: a password on your own network keeps out the curious, not an attacker who listens to the traffic.
-
-## Wi-Fi: several access points
-
-With several access points of the same network name the device joins the strongest one. While it is connected with a weak signal (below -65 dBm) it looks once a
-minute for another access point of the network that is at least 8 dB stronger and moves to it; it never moves while music is playing, because a move cuts the connection
-for a second or two. The web UI shows which access point the device is on.
-
-## How it works
-
-The Sendspin protocol is the library [esp-sendspin-core](https://github.com/tobexyz/esp-sendspin-core) (a separate repository, shared with the
-[esp-speaker](https://github.com/tobexyz/esp-speaker); PlatformIO fetches it, see `platformio.ini`). It is plain C++17 with no Arduino or ESP-IDF includes and has its
-own tests (crypto against Python references, Noise interoperability, the session, the roles):
-
-| Part of the library | |
-|---|---|
-| `hash`, `curve25519`, `chachapoly`, `sp_base64` | SHA-1/256, HMAC, HKDF, X25519, ChaCha20-Poly1305, base64 |
-| `noise` | `Noise_KKpsk2_25519_ChaChaPoly_SHA256`, the responder side |
-| `ws` | the server side of RFC 6455 (handshake, framing); refuses an `Origin` header as the protocol demands |
-| `json` | a strict, bounded JSON reader and writer with exact 64-bit integers |
-| `session` | the client: `client/init`, the Noise handshake, `client/hello`, `server/activate`, `client/state`, the clock bursts, `stream/*`, fragments; the roles are plug-ins |
-| `role_visualizer`, `visualizer` | the visualizer role: frames (types 16 to 20), ordering, the buffer, the fade of a peak |
-| `clock` | the estimate of the server's clock |
-
-What is specific to the visualizer is in `lib/viz_core` (plain C++17, tested here): `settings` (the settings with their validation) and `leds` (the picture).
-
-`src/` is the Arduino glue: `wifi_manager` (station, access point, captive portal DNS), `web_server` + `web_page.h` (the UI and its JSON API),
-`sendspin_server` (the listener and the socket loop), `led_output` (the task that drives the strip with Adafruit NeoPixel), `store` (NVS),
-`state` (what the tasks share).
-
-Tasks: the Arduino `loop()` (core 1) serves the web UI and the Wi-Fi; the LED task (core 1, 60 pictures a second); the Sendspin task (core 0,
-12 KB of stack). The handshake takes about half a second of CPU (five X25519 operations); the strip keeps running during it.
-
-### Protocol notes
-
-* The server is always the Noise initiator; this device is the responder. It has no PSK, so it answers every connection under the
-  **Sentinel PSK**, which makes the session *unpaired* (the specification calls this the transition for devices that cannot be paired).
-* The identity of the device is a Curve25519 key made from the hardware random number generator on the first start and kept in flash
-  (`client_id` is its public key). It never leaves the device.
-* A server that has no `visualizer` data for the device sends nothing; the device sends `client/time` bursts (8 messages every 3 seconds) while
-  the role is active and closes the connection after 20 seconds without a word from the server.
 * Data is shown only while the server declares the `playback` activity and the role is active; the specification asks the same.
 
 ### Limits
 
-* **No pairing.** Pairing PSK, long-term PSK, and pairing with a code are not implemented (the device answers `method_not_supported`).
-  A server that insists on a paired client cannot use the device.
+* **Pairing with a code** (static, dynamic) is not implemented; the Pairing PSK method (the token) is. A server that supports only code pairing cannot pair with the device.
 * **One server at a time**; a second connection is closed at once.
 * **No audio, no beat tracking on the device**: all the analysis is the server's; `beat` frames are not used (the `peak` type is).
 * The unencrypted older wire of Sendspin is not supported.

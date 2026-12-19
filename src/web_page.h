@@ -78,6 +78,13 @@ canvas{width:100%;height:34px;border-radius:6px;background:#000;display:block}
   <div class="row"><label></label><button class="b" id="dsave">Save</button><button class="b alt" id="dclear">Remove password</button></div>
   <div class="msg" id="dmsg"></div>
   <small>A new name applies after a restart.</small></div>
+ <div class="card" id="pairCard"><h2>Pairing</h2>
+  <div class="row"><label for="ptoken">Token</label><input id="ptoken" type="text" readonly></div>
+  <div class="row"><label></label><button class="b alt" id="pcopy">Copy</button><button class="b alt" id="pnew">New token</button></div>
+  <div id="precs"></div>
+  <div class="msg" id="pmsg"></div>
+  <small>A server that pairs with this device proves who it is, and nobody else can use it (switch off <b>Allow any server</b> to require this). Enter the token at the server to pair.
+  The token is a secret: whoever has it can pair a server with this device. A new token does not unpair the servers that are paired.</small></div>
  <div class="card"><h2>Maintenance</h2>
   <div class="row"><button class="b alt" id="reboot">Restart</button><button class="b bad" id="reset">Factory reset</button></div>
   <div class="row"><label for="fw">Firmware</label><input id="fw" type="file" accept=".bin"><button class="b alt" id="upd">Update</button></div>
@@ -102,6 +109,10 @@ async function saveStrip(){const p=pend;pend={};const r=await jpost('/api/settin
 $('dsave').onclick=async()=>{const p={deviceName:$('deviceName').value,allowUnpaired:$('allowUnpaired').checked};if($('webPassword').value)p.webPassword=$('webPassword').value;const r=await jpost('/api/settings',p);if(r.ok){msg('dmsg',r.data.needsRestart?'Saved. Restart for the new name.':'Saved','ok');$('webPassword').value='';fill(r.data.settings);if(p.webPassword)setTimeout(()=>location.reload(),600)}else msg('dmsg',r.data.error||'Not saved','err')};
 $('dclear').onclick=async()=>{const r=await jpost('/api/settings',{webPassword:''});msg('dmsg',r.ok?'The web UI is open now':(r.data.error||'Not saved'),r.ok?'ok':'err');if(r.ok)fill(r.data.settings)};
 [['tr',255,0,0],['tg',0,255,0],['tb',0,0,255]].forEach(([id,r,g,b])=>$(id).onclick=()=>jpost('/api/test',{r,g,b}));
+async function loadPairing(){const r=await jget('/api/pairing');$('ptoken').value=r.token||'';const box=$('precs');box.innerHTML='';(r.records||[]).forEach(x=>{const d=document.createElement('div');d.className='k';d.innerHTML='<span></span><button class="b alt"></button>';d.children[0].textContent=(x.name||'Server')+' ('+x.id.slice(0,8)+')';d.children[1].textContent='Unpair';d.children[1].onclick=async()=>{if(confirm('Remove this pairing?')){await jpost('/api/pairing/remove',{id:x.id});loadPairing()}};box.appendChild(d)});if(!(r.records||[]).length)box.innerHTML='<div class="msg">Not paired with any server.</div>'}
+$('pcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('ptoken').value);msg('pmsg','Copied','ok')}catch(e){$('ptoken').select();msg('pmsg','Select the text and copy it','')}};
+$('pnew').onclick=async()=>{if(confirm('Make a new token? The old one stops working.')){await jpost('/api/pairing/regenerate');loadPairing()}};
+loadPairing();
 $('reboot').onclick=async()=>{if(confirm('Restart the device?')){await jpost('/api/reboot');msg('mmsg','Restarting…','ok');setTimeout(()=>location.reload(),6000)}};
 $('reset').onclick=async()=>{if(confirm('Erase all settings and the Wi-Fi network?')){await jpost('/api/reset');msg('mmsg','Erased. The device restarts and opens its own network.','ok')}};
 $('upd').onclick=async()=>{const f=$('fw').files[0];if(!f){msg('mmsg','Choose a .bin file','err');return}const fd=new FormData();fd.append('firmware',f);msg('mmsg','Uploading…');try{const r=await api('/api/update',{method:'POST',body:fd});msg('mmsg',r.ok?'Updated. Restarting…':'The update failed',r.ok?'ok':'err');if(r.ok)setTimeout(()=>location.reload(),8000)}catch(e){msg('mmsg','The update failed','err')}};
@@ -111,7 +122,7 @@ $('wsave').onclick=async()=>{const ssid=$('ssid').value;if(!ssid){msg('wmsg','En
 function kv(id,rows){$(id).innerHTML='';rows.forEach(([k,v])=>{const d=document.createElement('div');d.className='k';d.innerHTML='<span></span><span></span>';d.children[0].textContent=k;d.children[1].textContent=v;$(id).appendChild(d)})}
 async function status(){try{const s=await jget('/api/status');const l=s.sendspin;
  $('dot').className='dot'+(l.playback&&l.role?' ok':'');$('connText').textContent=l.playback&&l.role?'receiving music':l.connected?'connected':'waiting for a server';
- kv('link',[['State',l.phase],['Server',l.server||'–'],['Visualizer role',l.role?'active':'no'],['Music playing',l.playback?'yes':'no'],['Clock synchronised',l.clock?'yes':'no'],['Frames received',l.frames],['Last connection ended',l.lastClose||'–'],['Device id',l.clientId]]);
+ kv('link',[['State',l.phase],['Server',l.server||'–'],['Session',l.paired?'paired (long-term key)':'unpaired'],['Visualizer role',l.role?'active':'no'],['Music playing',l.playback?'yes':'no'],['Clock synchronised',l.clock?'yes':'no'],['Frames received',l.frames],['Last connection ended',l.lastClose||'–'],['Device id',l.clientId]]);
  kv('dev',[['Name',s.name],['Firmware',s.fw],['Network',s.wifi.ssid?s.wifi.ssid+' ('+s.wifi.rssi+' dBm)':(s.wifi.ap?'setup network '+s.wifi.ap:'–')],['Access point',s.wifi.bssid||'–'],['Address',s.wifi.ip],['Host name',s.wifi.host+'.local'],['Port',s.sendspin.port],['LEDs',s.leds.count+' on GPIO '+s.leds.pin],['Free memory',s.heap+' bytes'],['Uptime',Math.floor(s.uptime/60)+' min']]);
  $('wnow').textContent=s.wifi.ssid?'Connected to '+s.wifi.ssid:(s.wifi.ap?'Not connected. Setup network: '+s.wifi.ap:'Not connected');$('hostline').textContent=s.wifi.host+'.local'}catch(e){$('connText').textContent='no answer'}}
 async function prev(){if(!$('status').classList.contains('on'))return;try{const p=await jget('/api/preview');const c=$('prev'),x=c.getContext('2d'),n=p.n,w=c.width/n;for(let i=0;i<n;i++){x.fillStyle='#'+p.hex.substr(i*6,6);x.fillRect(i*w,0,Math.ceil(w),c.height)}}catch(e){}}

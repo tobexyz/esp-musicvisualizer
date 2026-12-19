@@ -7,6 +7,7 @@
 
 #include "json.h"
 #include "sendspin_server.h"
+#include "pairing.h"
 #include "state.h"
 #include "store.h"
 #include "web_page.h"
@@ -99,6 +100,7 @@ void handleStatus() {
     d.set("clock", sp::Json::boolean(l.clock));
     d.set("frames", sp::Json::integer(l.frames));
     d.set("lastClose", sp::Json::string(l.lastClose));
+    d.set("paired", sp::Json::boolean(l.paired));
     d.set("clientId", sp::Json::string(sendspin_server::clientId()));
     j.set("sendspin", d);
     sp::Json leds = sp::Json::object();
@@ -214,6 +216,45 @@ void handleReset() {
     restartSoon();
 }
 
+// ---- pairing
+
+void handlePairingGet() {
+    if (!authorized()) return;
+    sp::Json j = sp::Json::object();
+    j.set("token", sp::Json::string(pairing::token().c_str()));
+    sp::Json list = sp::Json::array();
+    for (const sp::PairingRecord& r : pairing::records().all()) {
+        sp::Json o = sp::Json::object();
+        o.set("id", sp::Json::string(r.peerId));
+        o.set("name", sp::Json::string(r.name));
+        list.push(o);
+    }
+    j.set("records", list);
+    sendJson(200, j);
+}
+
+void handlePairingRemove() {
+    if (!authorized()) return;
+    sp::Json body;
+    if (!readBody(body) || !body.isObject()) return sendError(400, "the body is not a JSON object");
+    const sp::Json* id = body.get("id");
+    if (id == nullptr || !id->isString() || !pairing::records().remove(id->asString())) return sendError(404, "no such pairing");
+    pairing::saveRecords();
+    sendspin_server::dropConnection();
+    sp::Json j = sp::Json::object();
+    j.set("ok", sp::Json::boolean(true));
+    sendJson(200, j);
+}
+
+void handlePairingRegenerate() {
+    if (!authorized()) return;
+    pairing::regenerate();
+    sendspin_server::dropConnection();
+    sp::Json j = sp::Json::object();
+    j.set("ok", sp::Json::boolean(true));
+    sendJson(200, j);
+}
+
 void handleUpdateDone() {
     if (!authorized()) return;
     bool ok = !Update.hasError();
@@ -256,6 +297,9 @@ void begin() {
     server.on("/api/settings", HTTP_POST, handleSettingsPost);
     server.on("/api/wifi/scan", HTTP_GET, handleWifiScan);
     server.on("/api/wifi", HTTP_POST, handleWifiSave);
+    server.on("/api/pairing", HTTP_GET, handlePairingGet);
+    server.on("/api/pairing/remove", HTTP_POST, handlePairingRemove);
+    server.on("/api/pairing/regenerate", HTTP_POST, handlePairingRegenerate);
     server.on("/api/preview", HTTP_GET, handlePreview);
     server.on("/api/test", HTTP_POST, handleTest);
     server.on("/api/reboot", HTTP_POST, handleReboot);
