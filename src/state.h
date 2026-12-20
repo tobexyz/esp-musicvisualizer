@@ -45,6 +45,8 @@ struct Link {
     uint32_t frames = 0;
     std::string lastClose;
     std::string clientId;
+    bool awaitingGesture = false;  // a server wants to pair with the static code and waits for the pairing window (hold BOOT for 2 s)
+    bool codeAttempt = false;      // a pairing with the static code is running
     bool paired = false;  // the session is keyed by a long-term PSK (the server is paired with this device)
 };
 /// The visualizer role of the session that is running now (null if none); the LED task reads its picture through {@link picture}.

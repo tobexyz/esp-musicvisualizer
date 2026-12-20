@@ -104,6 +104,8 @@ void serve(WiFiClient client) {
             memcpy(cfg.pairingPsk, pairing::pairingPsk(), 32);
             cfg.hasPairingPsk = true;
             cfg.records = &pairing::records();
+            cfg.staticCode = pairing::staticCode();
+            cfg.window = &pairing::window();
             sp::Session session(cfg, hooks);
             sp::VisualizerRole viz(settings.request(), 24 * 1024);
             session.addRole(&viz);
@@ -158,6 +160,8 @@ void serve(WiFiClient client) {
                     link.phase = names[(int)session.phase()];
                     link.server = session.serverName();
                     link.paired = session.paired();
+                    link.awaitingGesture = session.awaitingGesture();
+                    link.codeAttempt = session.codeAttempt();
                     link.role = session.roleActive();
                     link.playback = session.playback();
                     link.clock = session.hasClock();

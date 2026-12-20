@@ -11,7 +11,7 @@ endif()
 add_compile_options(-Wall -Wextra -Wno-unused-parameter)
 
 set(ESP_SENDSPIN_CORE_DIR "" CACHE PATH "A checkout of esp-sendspin-core")
-set(ESP_SENDSPIN_CORE_TAG "479e43a215cd32c8e0a86991f6e2e78a879544e6" CACHE STRING "The branch or tag fetched when there is no checkout")
+set(ESP_SENDSPIN_CORE_TAG "86b33a5112a3b9704f4110aed91c1b9372f4a94b" CACHE STRING "The branch or tag fetched when there is no checkout")
 if(NOT ESP_SENDSPIN_CORE_DIR AND EXISTS ${CMAKE_SOURCE_DIR}/../esp-sendspin-core/src/json.h)
   set(ESP_SENDSPIN_CORE_DIR ${CMAKE_SOURCE_DIR}/../esp-sendspin-core)
 endif()

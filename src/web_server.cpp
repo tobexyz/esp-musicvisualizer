@@ -21,7 +21,11 @@ WebServer server(80);
 uint32_t gRestartAt = 0;
 uint32_t gButtonSince = 0;
 
-const int kButtonPin = 0;  // the BOOT button of the development boards
+#if CONFIG_IDF_TARGET_ESP32C3
+const int kButtonPin = 9;  // the BOOT button of the ESP32-C3 development boards
+#else
+const int kButtonPin = 0;  // the BOOT button of the other development boards
+#endif
 
 bool authorized() {
     std::string pw = state::settings().webPassword;
@@ -101,6 +105,8 @@ void handleStatus() {
     d.set("frames", sp::Json::integer(l.frames));
     d.set("lastClose", sp::Json::string(l.lastClose));
     d.set("paired", sp::Json::boolean(l.paired));
+    d.set("awaitingGesture", sp::Json::boolean(l.awaitingGesture));
+    d.set("codeAttempt", sp::Json::boolean(l.codeAttempt));
     d.set("clientId", sp::Json::string(sendspin_server::clientId()));
     j.set("sendspin", d);
     sp::Json leds = sp::Json::object();
@@ -230,6 +236,19 @@ void handlePairingGet() {
         list.push(o);
     }
     j.set("records", list);
+    // pairing with the code: the static code of the device and the state of its pairing window (opened by holding BOOT for two seconds)
+    j.set("code", sp::Json::string(pairing::staticCodeGrouped().c_str()));
+    j.set("window", sp::Json::string(pairing::windowState()));
+    j.set("windowLeft", sp::Json::integer((int64_t)pairing::windowSecondsLeft()));
+    sendJson(200, j);
+}
+
+void handlePairingNewCode() {
+    if (!authorized()) return;
+    pairing::regenerateCode();
+    sendspin_server::dropConnection();
+    sp::Json j = sp::Json::object();
+    j.set("ok", sp::Json::boolean(true));
     sendJson(200, j);
 }
 
@@ -300,6 +319,7 @@ void begin() {
     server.on("/api/pairing", HTTP_GET, handlePairingGet);
     server.on("/api/pairing/remove", HTTP_POST, handlePairingRemove);
     server.on("/api/pairing/regenerate", HTTP_POST, handlePairingRegenerate);
+    server.on("/api/pairing/newcode", HTTP_POST, handlePairingNewCode);
     server.on("/api/preview", HTTP_GET, handlePreview);
     server.on("/api/test", HTTP_POST, handleTest);
     server.on("/api/reboot", HTTP_POST, handleReboot);
@@ -317,7 +337,8 @@ void begin() {
 void loop() {
     server.handleClient();
     if (gRestartAt != 0 && (int32_t)(millis() - gRestartAt) >= 0) ESP.restart();
-    // the BOOT button held for 10 seconds: the settings and the network are erased (the way back when the web password is lost)
+    // the BOOT button held for two seconds opens (or cancels) the pairing window; held for 10 seconds it erases the settings and the network (the way back when the web password is lost)
+    pairing::buttonState(digitalRead(kButtonPin) == LOW, millis());
     if (digitalRead(kButtonPin) == LOW) {
         if (gButtonSince == 0) gButtonSince = millis();
         if (millis() - gButtonSince > 10000) {

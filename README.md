@@ -95,11 +95,16 @@ By default the device uses the *unpaired access* of the protocol: the connection
 
 The token is a secret of the device; **New token** replaces it and does not unpair the servers that are paired. A factory reset erases the pairings and keeps the token.
 
+**Pairing with the code instead.** The Pairing card also shows a **pairing code** (8 digits, made on the first start, kept by a factory reset; **New code** replaces it) and the state of the **pairing window**.
+Hold the **BOOT button for two seconds** (the window is open for five minutes; holding again closes it), choose the *static pairing code* at the server and type the digits. Server and device prove to each
+other that they know the code (CPace, nothing of it is sent), then agree on the long-term PSK. Five wrong codes use the window up. While a server waits for the window, the Status tab says so.
+Anyone who sees the code can pair while the window is open, so open it only when you pair. On the ESP32-C3 the BOOT button is GPIO 9 (it was GPIO 0 for the 10 second reset on every chip, which is not a button on that board).
+
 * Data is shown only while the server declares the `playback` activity and the role is active; the specification asks the same.
 
 ### Limits
 
-* **Pairing with a code** (static, dynamic) is not implemented; the Pairing PSK method (the token) is. A server that supports only code pairing cannot pair with the device.
+* **The dynamic pairing code** (the device tells a new code each time, on a display or by voice) is not implemented: this device has no display. The token and the static code are.
 * **One server at a time**; a second connection is closed at once.
 * **No audio, no beat tracking on the device**: all the analysis is the server's; `beat` frames are not used (the `peak` type is).
 * The unencrypted older wire of Sendspin is not supported.
