@@ -4,6 +4,7 @@
 #include <esp_system.h>
 #include <esp_timer.h>
 
+#include "link_rules.h"
 #include "role_visualizer.h"
 #include "session.h"
 #include "sp_base64.h"
@@ -119,6 +120,8 @@ void serve(WiFiClient client) {
             }
             if (!rest.empty()) reader.feed((const uint8_t*)rest.data(), rest.size());
             uint32_t lastPublish = 0;
+            uint32_t lastRx = millis();
+            bool replaced = false;  // a new connection waits and this one was silent or asks for no playback: it is given up
             bool ended = false;
             while (!ended && client.connected() && !hooks.failed()) {
                 if (gDrop) {  // a pairing was removed or the pairing key renewed on the page: the server has to connect again
@@ -129,7 +132,10 @@ void serve(WiFiClient client) {
                 if (avail > 0) {
                     uint8_t buf[1024];
                     int n = client.read(buf, avail < (int)sizeof(buf) ? avail : (int)sizeof(buf));
-                    if (n > 0) reader.feed(buf, (size_t)n);
+                    if (n > 0) {
+                        lastRx = millis();
+                        reader.feed(buf, (size_t)n);
+                    }
                 } else {
                     delay(4);
                 }
@@ -170,13 +176,27 @@ void serve(WiFiClient client) {
                     link.frames = session.frames();
                     state::publishLink(link);
                 }
-                // a second server that connects meanwhile is turned away (one server at a time)
+                // a second server that connects meanwhile is turned away (one server at a time), unless the one that is served has gone quiet or only keeps the
+                // connection open (the phone does, to show the state): a server that wants to play takes its place
                 if (gServer.hasClient()) {
-                    WiFiClient extra = gServer.available();
-                    extra.stop();
+                    bool active, playback;
+                    {
+                        state::Guard g(state::sessionMutex());
+                        active = session.phase() == sp::Session::Active;
+                        playback = session.playback();
+                    }
+                    if (viz::newConnectionTakesOver(true, millis() - lastRx, active, playback)) {
+                        replaced = true;
+                        ended = true;  // the one that waits is accepted by the loop of the task
+                    } else {
+                        WiFiClient extra = gServer.available();
+                        extra.stop();
+                    }
                 }
             }
-            if (session.closed()) {
+            if (replaced) {
+                link.lastClose = "replaced by a new connection (the old server was silent or asked for no playback)";
+            } else if (session.closed()) {
                 link.lastClose = session.closeReason();
             } else if (!client.connected()) {
                 link.lastClose = "the server closed the connection";
