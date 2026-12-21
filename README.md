@@ -65,6 +65,7 @@ PlatformIO create a fresh Python environment (the platforms and packages in `~/.
 [esp-device-kit](https://github.com/tobexyz/esp-device-kit), built here without audio (`-DKIT_NO_AUDIO`); and what a Sendspin device needs (its identity, the pairing and its card on the
 System tab) [esp-sendspin-device](https://github.com/tobexyz/esp-sendspin-device). The platform is pioarduino (Arduino core 3), as for the other firmwares that use the kit.
 The stored settings, the network, the key and the pairings stay: the store namespace is still `musicviz`.
+**Updating a device that runs the older firmware:** the ESP32 and the ESP32-C3 need a bigger app partition now (the table `min_spiffs.csv`, two slots of 1.9 MB), and the table is only written over USB: flash these two once with `pio run -e esp32dev -t upload` (or `esp32-c3`); the settings stay (they are in another partition). The ESP32-S3 keeps its table, so the page update works there.
 
 ## First start
 
