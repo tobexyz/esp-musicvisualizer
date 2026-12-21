@@ -7,9 +7,9 @@
 #include "role_visualizer.h"
 #include "session.h"
 #include "sp_base64.h"
+#include "identity.h"  // esp-sendspin-device
 #include "pairing.h"
 #include "state.h"
-#include "store.h"
 #include "ws.h"
 
 namespace sendspin_server {
@@ -30,7 +30,7 @@ public:
     void sendBinary(const uint8_t* data, size_t len) override { write(sp::wsFrame(sp::kOpBinary, data, len)); }
     int64_t nowMicros() override { return esp_timer_get_time(); }
     void randomBytes(uint8_t* out, size_t len) override { esp_fill_random(out, len); }
-    void recordsChanged() override { pairing::saveRecords(); }
+    void recordsChanged() override { sendspin_device::pairing::saveRecords(); }
     void writeRaw(const std::vector<uint8_t>& bytes) { write(bytes); }
     bool failed() const { return failed_; }
 
@@ -101,11 +101,13 @@ void serve(WiFiClient client) {
             memcpy(cfg.staticPrivate, gPrivate, 32);
             memcpy(cfg.staticPublic, gPublic, 32);
             cfg.allowUnpaired = settings.allowUnpaired;
-            memcpy(cfg.pairingPsk, pairing::pairingPsk(), 32);
+            memcpy(cfg.pairingPsk, sendspin_device::pairing::pairingPsk(), 32);
             cfg.hasPairingPsk = true;
-            cfg.records = &pairing::records();
-            cfg.staticCode = pairing::staticCode();
-            cfg.window = &pairing::window();
+            cfg.records = &sendspin_device::pairing::records();
+            if (sendspin_device::pairing::codeAvailable()) {  // the static pairing code needs the BOOT button: it opens the pairing window
+                cfg.staticCode = sendspin_device::pairing::staticCode();
+                cfg.window = &sendspin_device::pairing::window();
+            }
             sp::Session session(cfg, hooks);
             sp::VisualizerRole viz(settings.request(), 24 * 1024);
             session.addRole(&viz);
@@ -220,7 +222,7 @@ void start() {
     static bool started = false;
     if (started) return;
     started = true;
-    store::loadIdentity(gPrivate, gPublic);
+    sendspin_device::loadIdentity(gPrivate, gPublic);
     gClientId = sp::base64UrlEncode(gPublic, 32);
 #if CONFIG_FREERTOS_UNICORE
     xTaskCreate(task, "sendspin", 12288, nullptr, 1, nullptr);

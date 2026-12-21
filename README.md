@@ -60,6 +60,12 @@ and build again (`pio system info` shows which Python PlatformIO uses; on Linux 
 If other modules are missing as well, `pio upgrade` and `pio pkg update -g` update PlatformIO and its packages; deleting `~/.platformio/penv` makes
 PlatformIO create a fresh Python environment (the platforms and packages in `~/.platformio` are kept).
 
+**The libraries.** The firmware is built from three libraries (the layers are described in [esp-sendspin-device](https://github.com/tobexyz/esp-sendspin-device)): the protocol
+[esp-sendspin-core](https://github.com/tobexyz/esp-sendspin-core); what every firmware needs (Wi-Fi with the setup portal and roaming, the web server and its page, the store, the log)
+[esp-device-kit](https://github.com/tobexyz/esp-device-kit), built here without audio (`-DKIT_NO_AUDIO`); and what a Sendspin device needs (its identity, the pairing and its card on the
+System tab) [esp-sendspin-device](https://github.com/tobexyz/esp-sendspin-device). The platform is pioarduino (Arduino core 3), as for the other firmwares that use the kit.
+The stored settings, the network, the key and the pairings stay: the store namespace is still `musicviz`.
+
 ## First start
 
 1. Power the device. It looks for the Wi-Fi network that was stored; there is none the first time.

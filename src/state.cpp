@@ -1,10 +1,24 @@
 #include "state.h"
 
-#include "store.h"
+#include "store.h"  // esp-device-kit
 
 namespace state {
 
 namespace {
+const char* kSettingsKey = "settings";  // the settings are one JSON text under one key of the store (as before the kit: the same key, the same namespace)
+
+void loadSettings(sp::Settings& out) {
+    out = sp::Settings();
+    String text = store::getString(kSettingsKey, "");
+    if (text.length() == 0) return;
+    sp::Json json;
+    if (!sp::Json::parse(text.c_str(), text.length(), json)) return;
+    sp::Settings loaded;
+    if (loaded.apply(json, nullptr)) out = loaded;  // a damaged or out of range value: all the defaults
+}
+
+void saveSettings(const sp::Settings& settings) { store::putString(kSettingsKey, settings.toJson(true).dump().c_str()); }
+
 SemaphoreHandle_t gSettingsMutex;
 SemaphoreHandle_t gSessionMutex;
 SemaphoreHandle_t gLinkMutex;
@@ -21,7 +35,7 @@ void init() {
     gSettingsMutex = xSemaphoreCreateMutex();
     gSessionMutex = xSemaphoreCreateMutex();
     gLinkMutex = xSemaphoreCreateMutex();
-    store::loadSettings(gSettings);
+    loadSettings(gSettings);
 }
 
 sp::Settings settings() {
@@ -40,7 +54,7 @@ bool changeSettings(const sp::Json& patch, std::string* err) {
     if (!next.apply(patch, err)) return false;
     gSettings = next;
     gVersion++;
-    store::saveSettings(gSettings);
+    saveSettings(gSettings);
     return true;
 }
 
