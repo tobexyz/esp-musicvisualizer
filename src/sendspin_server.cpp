@@ -185,7 +185,7 @@ void serve(WiFiClient client) {
                         active = session.phase() == sp::Session::Active;
                         playback = session.playback();
                     }
-                    if (viz::newConnectionTakesOver(true, millis() - lastRx, active, playback)) {
+                    if (sendspin_device::newConnectionTakesOver(true, millis() - lastRx, active, playback)) {
                         replaced = true;
                         ended = true;  // the one that waits is accepted by the loop of the task
                     } else {
