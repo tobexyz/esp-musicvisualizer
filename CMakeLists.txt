@@ -39,6 +39,16 @@ target_include_directories(unit_tests PRIVATE ${CMAKE_SOURCE_DIR}/test)
 enable_testing()
 add_test(NAME unit_tests COMMAND unit_tests)
 
+# The same core built for the ESP32-C3 (the flag the PlatformIO environments of the C3 set): its pins are other ones.
+add_library(viz_core_c3 STATIC ${VIZ_SRC})
+target_include_directories(viz_core_c3 PUBLIC ${CMAKE_SOURCE_DIR}/lib/viz_core/src)
+target_compile_definitions(viz_core_c3 PUBLIC VIZ_CHIP_ESP32C3=1)
+target_link_libraries(viz_core_c3 PUBLIC sendspin_core)
+add_executable(unit_tests_c3 test_c3/test_board_c3.cpp test/main.cpp)
+target_link_libraries(unit_tests_c3 viz_core_c3)
+target_include_directories(unit_tests_c3 PRIVATE ${CMAKE_SOURCE_DIR}/test)
+add_test(NAME unit_tests_c3 COMMAND unit_tests_c3)
+
 if(UNIX)
   add_executable(esp_sim tools/esp_sim.cpp)
   target_link_libraries(esp_sim viz_core)

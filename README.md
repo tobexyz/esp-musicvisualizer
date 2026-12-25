@@ -19,12 +19,12 @@ the device: the loudness, a spectrum in bands, and the beats. The device draws t
   (the clock of the server is estimated like the specification asks), so the strip is in step with the speakers.
 
 > **Status.** The protocol and the picture are tested on a computer, including against the real YAACC server. The firmware **runs on a real board**: it
-> was built, flashed and used on a classic ESP32 (`esp32dev`, a WROOM-32 module) with a strip of 100 LEDs; the captive portal and the web UI work, and a YAACC server drives it. The ESP32-S3 and ESP32-C3
-> are built by the CI but have not been run on a board yet.
+> was built, flashed and used on a classic ESP32 (`esp32dev`, a WROOM-32 module) with a strip of 100 LEDs; the captive portal and the web UI work, and a YAACC server drives it. The ESP32-S3, the ESP32-C3
+> and the **ESP32-C3 Super Mini** ([docs/esp32-c3-supermini.md](docs/esp32-c3-supermini.md), with its wiring) are built by the CI but have not been run on a board yet.
 
 ## What you need
 
-* an ESP32 board (ESP32 DevKit, ESP32-S3 or ESP32-C3);
+* an ESP32 board (ESP32 DevKit, ESP32-S3, ESP32-C3 or the ESP32-C3 Super Mini);
 * a WS2812B / WS2812 / SK6812 (RGB) strip, 5 V;
 * a 5 V power supply for the strip (up to 60 mA per LED at full white: 60 LEDs 3.6 A; the default brightness is much lower, see [docs/wiring.md](docs/wiring.md));
 * recommended: a 300 to 500 Ω resistor in the data line and a 1000 µF capacitor across the supply of the strip; a 3.3 V to 5 V level shifter
@@ -34,7 +34,7 @@ the device: the loudness, a spectrum in bands, and the beats. The device draws t
 
 ![Wiring of a WS2812 strip to an ESP32](docs/wiring.svg)
 
-Strip `DIN` through 330 Ω to GPIO 16 (the default; set the pin in the UI), strip `GND` to the supply **and** to `GND` of the board, strip `5V` to
+Strip `DIN` through 330 Ω to GPIO 16 (the default; GPIO 4 on the ESP32-C3, see [the Super Mini page](docs/esp32-c3-supermini.md); set the pin in the UI), strip `GND` to the supply **and** to `GND` of the board, strip `5V` to
 the supply, a 1000 µF capacitor across the strip's supply. **LEDs: 1 to 1000 are accepted; plan for up to 300 on a first start** (power, 60 mA
 per LED at full white; 60 pictures a second up to about 500 LEDs, 30 at 1000).
 
@@ -42,11 +42,11 @@ per LED at full white; 60 pictures a second up to about 500 LEDs, 30 at 1000).
 
 ```
 pip install platformio
-pio run -e esp32dev -t upload          # ESP32 DevKit; use esp32-s3 or esp32-c3 for those chips
+pio run -e esp32dev -t upload          # ESP32 DevKit; use esp32-s3, esp32-c3 or esp32-c3-supermini for those boards
 pio device monitor
 ```
 
-The CI of this repository builds all three and attaches `firmware.bin`; a firmware that is already running can be updated in the web UI
+The CI of this repository builds all four and attaches `firmware.bin`; a firmware that is already running can be updated in the web UI
 (*System*, *Update*).
 
 **`ModuleNotFoundError: No module named 'intelhex'` while building the bootloader.** This is the PlatformIO installation on your computer, not the

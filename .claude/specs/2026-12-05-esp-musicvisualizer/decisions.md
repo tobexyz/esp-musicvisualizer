@@ -54,3 +54,15 @@ Newest decision wins. **OPEN** entries need the owner.
 `lib/sendspin_core` (the protocol) is now the library esp-sendspin-core, a separate repository shared with esp-speaker (PlatformIO takes it from git, pinned to the tag `v1.0.0`). The visualizer is a role of its session (`VisualizerRole`); the settings and the renderer stay here, in `lib/viz_core`. The header `base64.h` is `sp_base64.h` in the library (it hid the
 `base64.h` of the Arduino core). The Wi-Fi manager got what the speaker learned: at the connection the strongest access point of the network is taken, and a device with a weak signal moves to a clearly
 stronger one of the same network (not while music plays). The tests of the protocol (crypto, Noise interoperability, session) are in the library's repository.
+
+## 2026-12-25: ESP32-C3 Super Mini (owner has the board; the visualizer only, no player)
+
+- **D15 The pins depend on the chip, by a build flag.** `lib/viz_core/src/board.h` gives `VIZ_DEFAULT_LED_PIN` and `VIZ_BUTTON_PIN`; the environments of the C3 set `-DVIZ_CHIP_ESP32C3`.
+  The flag is used and not `CONFIG_IDF_TARGET_ESP32C3`, because the tested core never includes `sdkconfig.h`, so the macro would be missing there and the default would silently be the classic one.
+  Classic ESP32 and S3 keep GPIO 16 and GPIO 0 (existing devices are not affected: a stored pin stays). Reason: the C3 has no usable GPIO 16 (flash) and its BOOT button is GPIO 9;
+  the first made the default strip pin wrong, the second made the 10 s factory reset impossible on every C3 board, including the generic `esp32-c3` environment.
+- **D16 A separate environment for the Super Mini** (`extends = env:esp32-c3`): same chip, same board definition (`esp32-c3-devkitm-1`, known to build in the CI); its own name
+  and firmware file, and a page of its own. A PlatformIO board definition of the Super Mini was not used: it could not be checked in the sandbox (no registry access).
+- **O7 Wi-Fi power on Super Mini clones.** Some clones lose the connection with the default transmit power. Not done: it is unconfirmed and a guess would change a default without a board
+  to check; a lower transmit power is a small change in the Wi-Fi manager when the first run shows the need.
+

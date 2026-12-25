@@ -16,3 +16,7 @@
 - [x] 16. The preview of the web UI is drawn before the gamma curve of the strip (D14); tests first.
 - [x] 15. Disco effect (owner, 2026-12-12, after the first run: the spectrum bars were mostly dark and flashed nearly white): mode `disco`, tests first, see D13. Not seen on a strip yet.
 - [ ] 14. *Idea, not decided:* classic ESP32 (WROOM-32) review and the pin check, see `wroom32.md` (owner, 2026-12-08: not needed at the moment).
+- [x] 17. ESP32-C3 Super Mini (owner, 2026-12-25: the board is on hand, only the visualizer is wanted): environment `esp32-c3-supermini` (CI matrix), `lib/viz_core/src/board.h` with the pins per chip
+  (strip default GPIO 4, BOOT button GPIO 9 on the C3; the generic `esp32-c3` had GPIO 16 and GPIO 0, wrong for a C3: 12 to 17 are the flash, BOOT is 9), tests first (host tests for the
+  classic pins, a second test program built with `-DVIZ_CHIP_ESP32C3`; six mutants of `board.h` killed), page and wiring diagram `docs/esp32-c3-supermini.md`. **Not run on the board yet**: first run
+  (flash, captive portal, web UI, strip on GPIO 4, BOOT held 10 s, Wi-Fi stability, picture rate on one core, free heap) is still to do.

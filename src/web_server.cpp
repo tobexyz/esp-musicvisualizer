@@ -5,6 +5,7 @@
 #include <WiFi.h>
 #include <esp_system.h>
 
+#include "board.h"
 #include "json.h"
 #include "sendspin_server.h"
 #include "state.h"
@@ -20,7 +21,7 @@ WebServer server(80);
 uint32_t gRestartAt = 0;
 uint32_t gButtonSince = 0;
 
-const int kButtonPin = 0;  // the BOOT button of the development boards
+const int kButtonPin = VIZ_BUTTON_PIN;  // the BOOT button of the development boards (board.h: GPIO 0, on the C3 GPIO 9)
 
 bool authorized() {
     std::string pw = state::settings().webPassword;

@@ -28,14 +28,14 @@ sacrificial pixel powered at 4.3 to 4.5 V (a diode in its +5 V) lowers the high 
 
 ## Which pin
 
-The default is **GPIO 16**; set the pin in the web UI (*Strip & colors*). Choose an output pin that is free on your board:
+The default is **GPIO 16** (**GPIO 4** on the ESP32-C3, which has no GPIO 16 on its boards); set the pin in the web UI (*Strip & colors*). Choose an output pin that is free on your board:
 
 * **ESP32** (classic): good pins are 4, 5, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33. Avoid 0, 2, 12, 15 (they decide how the chip
   boots), 6 to 11 (the flash), and 34 to 39 (**inputs only**: a strip on them stays dark). On modules with PSRAM (ESP32-WROVER) 16 and 17 belong
   to the PSRAM: use 18 instead.
 * **ESP32-S3**: avoid 0, 3, 45, 46 (boot), 19 and 20 (USB), and the pins of the flash and the PSRAM (26 to 37 on most boards). 4 to 18 are safe.
   The settings accept pins up to 39.
-* **ESP32-C3**: avoid 2, 8, 9 (boot), 18 and 19 (USB). 0, 1, 3 to 7, 10 are safe.
+* **ESP32-C3**: avoid 2, 8, 9 (boot), 18 and 19 (USB). 0, 1, 3 to 7, 10 are safe. The ESP32-C3 Super Mini has its own page with a wiring diagram: [esp32-c3-supermini.md](esp32-c3-supermini.md).
 
 Check the pinout of your board. The *Test* buttons of the web UI light the whole strip red, green or blue for three seconds, which shows at once
 whether the pin and the colour order are right (if the red test is green, choose the order `RGB`; the usual WS2812B is `GRB`).

@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        env: [esp32dev, esp32-s3, esp32-c3]
+        env: [esp32dev, esp32-s3, esp32-c3, esp32-c3-supermini]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
