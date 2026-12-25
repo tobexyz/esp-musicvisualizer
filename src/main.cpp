@@ -1,5 +1,6 @@
 // esp-musicvisualizer: shows the music of a Sendspin server on an RGB LED strip.
 #include <Arduino.h>
+#include <WiFi.h>
 #include <esp_system.h>
 
 #include "led_output.h"
@@ -30,7 +31,8 @@ void status() {
     static uint32_t last = 0;
     if (millis() - last < 5000) return;
     last = millis();
-    Serial.printf("up %lu s, heap %u, %s, %s%s\n", (unsigned long)(millis() / 1000), (unsigned)ESP.getFreeHeap(),
+    Serial.printf("up %lu s, heap %u, tx %.1f dBm, %s, %s%s\n", (unsigned long)(millis() / 1000), (unsigned)ESP.getFreeHeap(),
+                  (double)WiFi.getTxPower() / 4.0,
                   wifi_manager::accessPointActive() ? "setup network" : (wifi_manager::online() ? "on the network" : "connecting"),
                   wifi_manager::accessPointActive() ? wifi_manager::accessPointName().c_str() : wifi_manager::ip().c_str(),
                   wifi_manager::accessPointActive() ? " (open, 2.4 GHz)" : "");
