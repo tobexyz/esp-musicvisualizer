@@ -63,6 +63,8 @@ stronger one of the same network (not while music plays). The tests of the proto
   the first made the default strip pin wrong, the second made the 10 s factory reset impossible on every C3 board, including the generic `esp32-c3` environment.
 - **D16 A separate environment for the Super Mini** (`extends = env:esp32-c3`): same chip, same board definition (`esp32-c3-devkitm-1`, known to build in the CI); its own name
   and firmware file, and a page of its own. A PlatformIO board definition of the Super Mini was not used: it could not be checked in the sandbox (no registry access).
-- **O7 Wi-Fi power on Super Mini clones.** Some clones lose the connection with the default transmit power. Not done: it is unconfirmed and a guess would change a default without a board
-  to check; a lower transmit power is a small change in the Wi-Fi manager when the first run shows the need.
+- **O7 Wi-Fi power on Super Mini clones** (resolved by D17 as a try, to be confirmed). First run, 2026-12-25: the firmware ran stable (status line every 5 s, heap 194 KB, "setup network
+  MusicViz-3608") but the owner did not see the network.
+- **D17 Lower transmit power for the Super Mini only.** `VIZ_WIFI_TX_POWER=WIFI_POWER_8_5dBm` in the environment `esp32-c3-supermini`; `wifi_manager.cpp` applies it after every
+  `WiFi.mode(...)`. Other boards keep the default. It is the usual cure for these clones, but a **hypothesis**: confirm that the network is visible with it, and then whether the range is enough.
 

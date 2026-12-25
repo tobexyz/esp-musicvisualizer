@@ -51,7 +51,9 @@ button), and 20 and 21 (the UART pins). GPIO 12 to 17 are the flash of the chip 
 
 * **Antenna.** The board has a small ceramic antenna; the range is shorter than that of a board with a PCB or external antenna. Place it away from the strip's power wires and
   not behind metal.
-* **Wi-Fi that drops.** Some Super Mini clones are known for a weak or unstable Wi-Fi with the default transmit power. If the device does not stay connected, say so (the fix
-  is a lower transmit power, a small change in the Wi-Fi manager), because it has not been needed or tested here yet.
+* **Weak radio.** Many Super Mini clones have a poor antenna match: the setup network is hard to see, or the connection drops, at the default transmit power. The firmware for this
+  board (`esp32-c3-supermini`) therefore starts the radio at **8.5 dBm** (`VIZ_WIFI_TX_POWER` in `platformio.ini`; the other boards keep the default). On a first test the setup
+  network `MusicViz-XXXX` was not visible with the default power, although the monitor reported it as up. If the range is too small with the lower power, remove the flag and tell
+  me what you see. The monitor prints the power in use at start (`transmit power`, in units of 0.25 dBm: 34 is 8.5 dBm).
 * **One core.** The C3 has a single core: the Sendspin task, the LED task and the web server share it. The firmware creates its tasks without a core on single-core chips; how
   the picture holds up at 60 pictures a second with a long strip while Wi-Fi is busy is **not measured**.

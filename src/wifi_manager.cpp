@@ -43,6 +43,14 @@ String makeHostname(const std::string& name) {
     return h;
 }
 
+// A board with a weak radio (the ESP32-C3 Super Mini clones) is built with VIZ_WIFI_TX_POWER, a lower transmit power; every other board keeps the default.
+void setMode(wifi_mode_t mode) {
+    WiFi.mode(mode);
+#ifdef VIZ_WIFI_TX_POWER
+    WiFi.setTxPower(VIZ_WIFI_TX_POWER);
+#endif
+}
+
 void startAccessPoint() {
     if (gApUp) return;
     uint8_t m[6];
@@ -51,8 +59,8 @@ void startAccessPoint() {
     snprintf(buf, sizeof(buf), "MusicViz-%02X%02X", m[4], m[5]);
     gApName = buf;
     Serial.printf("Wi-Fi: starting the setup network %s\n", gApName.c_str());
-    WiFi.mode(WIFI_AP_STA);  // the station side stays on: the scan of networks and the reconnect
-    Serial.println("Wi-Fi: radio on");
+    setMode(WIFI_AP_STA);  // the station side stays on: the scan of networks and the reconnect
+    Serial.printf("Wi-Fi: radio on, transmit power %d (units of 0.25 dBm)\n", (int)WiFi.getTxPower());
     WiFi.softAP(gApName.c_str());  // an open network: it only exists for the setup
     Serial.println("Wi-Fi: setup network up");
     delay(100);
@@ -65,7 +73,7 @@ void stopAccessPoint() {
     if (!gApUp) return;
     dns.stop();
     WiFi.softAPdisconnect(true);
-    WiFi.mode(WIFI_STA);
+    setMode(WIFI_STA);
     gApUp = false;
 }
 
@@ -133,7 +141,7 @@ void begin() {
         startServices();  // the player endpoint also works on the access point (a server on the same network is rare, but the strip is usable)
         return;
     }
-    WiFi.mode(WIFI_STA);
+    setMode(WIFI_STA);
     // several access points with the same name: look at all channels and take the strongest (the default takes the first that answers)
     WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
     WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
