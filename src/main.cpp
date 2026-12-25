@@ -1,24 +1,59 @@
 // esp-musicvisualizer: shows the music of a Sendspin server on an RGB LED strip.
 #include <Arduino.h>
+#include <esp_system.h>
 
 #include "led_output.h"
 #include "state.h"
 #include "web_server.h"
 #include "wifi_manager.h"
 
+namespace {
+
+// Why the chip started: a brown-out or a crash shows here when a board does not come up.
+const char* resetReason() {
+    switch (esp_reset_reason()) {
+        case ESP_RST_POWERON: return "power on";
+        case ESP_RST_SW: return "software restart";
+        case ESP_RST_PANIC: return "crash (panic)";
+        case ESP_RST_INT_WDT: return "interrupt watchdog";
+        case ESP_RST_TASK_WDT: return "task watchdog";
+        case ESP_RST_WDT: return "watchdog";
+        case ESP_RST_BROWNOUT: return "brown-out (the supply is too weak)";
+        case ESP_RST_DEEPSLEEP: return "deep sleep";
+        case ESP_RST_EXT: return "reset pin";
+        default: return "other";
+    }
+}
+
+// A line every few seconds: a monitor that is opened after the start (the USB port of a C3 appears late) shows what the device is doing.
+void status() {
+    static uint32_t last = 0;
+    if (millis() - last < 5000) return;
+    last = millis();
+    Serial.printf("up %lu s, heap %u, %s, %s%s\n", (unsigned long)(millis() / 1000), (unsigned)ESP.getFreeHeap(),
+                  wifi_manager::accessPointActive() ? "setup network" : (wifi_manager::online() ? "on the network" : "connecting"),
+                  wifi_manager::accessPointActive() ? wifi_manager::accessPointName().c_str() : wifi_manager::ip().c_str(),
+                  wifi_manager::accessPointActive() ? " (open, 2.4 GHz)" : "");
+}
+
+}  // namespace
+
 void setup() {
     Serial.begin(115200);
     delay(100);
     Serial.println();
     Serial.println("esp-musicvisualizer " FW_VERSION);
+    Serial.printf("started after: %s\n", resetReason());
     state::init();
     led_output::start();
     wifi_manager::begin();
     web_server::begin();
+    Serial.println("setup done");
 }
 
 void loop() {
     wifi_manager::loop();
     web_server::loop();
+    status();
     delay(2);
 }
