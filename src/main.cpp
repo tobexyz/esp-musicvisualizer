@@ -45,8 +45,11 @@ void setup() {
     Serial.println("esp-musicvisualizer " FW_VERSION);
     Serial.printf("started after: %s\n", resetReason());
     state::init();
+    Serial.println("settings loaded");
     led_output::start();
+    Serial.println("LED task started");
     wifi_manager::begin();
+    Serial.println("Wi-Fi started");
     web_server::begin();
     Serial.println("setup done");
 }

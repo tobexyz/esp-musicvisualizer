@@ -50,8 +50,11 @@ void startAccessPoint() {
     char buf[32];
     snprintf(buf, sizeof(buf), "MusicViz-%02X%02X", m[4], m[5]);
     gApName = buf;
+    Serial.printf("Wi-Fi: starting the setup network %s\n", gApName.c_str());
     WiFi.mode(WIFI_AP_STA);  // the station side stays on: the scan of networks and the reconnect
+    Serial.println("Wi-Fi: radio on");
     WiFi.softAP(gApName.c_str());  // an open network: it only exists for the setup
+    Serial.println("Wi-Fi: setup network up");
     delay(100);
     dns.setErrorReplyCode(DNSReplyCode::NoError);
     dns.start(53, "*", WiFi.softAPIP());  // every name leads to the setup page: the captive portal
