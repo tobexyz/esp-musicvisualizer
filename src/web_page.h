@@ -124,11 +124,12 @@ async function status(){try{const s=await jget('/api/status');const l=s.sendspin
  kv('dev',[['Name',s.name],['Firmware',s.fw],['Network',s.wifi.ssid?s.wifi.ssid+' ('+s.wifi.rssi+' dBm)':(s.wifi.ap?'setup network '+s.wifi.ap:'–')],['Access point',s.wifi.bssid||'–'],['Address',s.wifi.ip],['Host name',s.wifi.host+'.local'],['Port',s.sendspin.port],['LEDs',s.leds.count+' on GPIO '+s.leds.pin],['Free memory',s.heap+' bytes'],['Uptime',Math.floor(s.uptime/60)+' min']]);
  $('wnow').textContent=s.wifi.ssid?'Connected to '+s.wifi.ssid:(s.wifi.ap?'Not connected. Setup network: '+s.wifi.ap:'Not connected');$('hostline').textContent=s.wifi.host+'.local'}catch(e){$('connText').textContent='no answer'}}
 async function prev(){if(!$('status').classList.contains('on'))return;try{const p=await jget('/api/preview');const c=$('prev'),x=c.getContext('2d'),n=p.n,w=c.width/n;for(let i=0;i<n;i++){x.fillStyle='#'+p.hex.substr(i*6,6);x.fillRect(i*w,0,Math.ceil(w),c.height)}}catch(e){}}
-async function logPoll(){if(!$('log').classList.contains('on'))return;try{const r=await api('/api/log?since='+logNext);const text=await r.text();const ta=$('logText');
+let logBusy=false;
+async function logPoll(){if(logBusy||!$('log').classList.contains('on'))return;logBusy=true;try{const r=await api('/api/log?since='+logNext);const text=await r.text();const ta=$('logText');
  if(r.headers.get('X-Log-Reset')==='1')ta.value='';
  const lost=+r.headers.get('X-Log-Lost')||0;let add=(lost?'[... '+lost+' older lines are gone from the buffer]\n':'')+text;
  if(add){const stick=$('logFollow').checked;ta.value=(ta.value+add).slice(-80000);if(stick)ta.scrollTop=ta.scrollHeight}
- logNext=+r.headers.get('X-Log-Next')||0;$('logInfo').textContent=ta.value?ta.value.split('\n').length-1+' lines':'no lines yet'}catch(e){$('logInfo').textContent='no answer'}}
+ logNext=+r.headers.get('X-Log-Next')||0;$('logInfo').textContent=ta.value?ta.value.split('\n').length-1+' lines':'no lines yet'}catch(e){$('logInfo').textContent='no answer'}finally{logBusy=false}}
 $('logClear').onclick=async()=>{await jpost('/api/log/clear');$('logText').value='';msg('logMsg','Cleared','ok')};
 $('logCopy').onclick=async()=>{const ta=$('logText');let ok=false;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(ta.value);ok=true}}catch(e){}
  if(!ok){ta.focus();ta.select();try{ok=document.execCommand('copy')}catch(e){}ta.setSelectionRange(0,0)}
