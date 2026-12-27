@@ -3,9 +3,11 @@
 #include <Adafruit_NeoPixel.h>
 #include <esp_timer.h>
 
+#include <algorithm>
 #include <memory>
 
 #include "leds.h"
+#include "viz_stats.h"
 #include "state.h"
 
 namespace led_output {
@@ -29,6 +31,8 @@ void task(void*) {
     sp::Settings settings;
     TickType_t wake = xTaskGetTickCount();
     uint32_t previewAt = 0;
+    sp::VizStats stats;  // one line every 5 seconds: what the server sends and how bright the strip is (the serial monitor)
+    uint32_t statsAt = millis();
     while (true) {
         uint32_t v = state::settingsVersion();
         if (v != version || !strip) {
@@ -49,10 +53,17 @@ void task(void*) {
             sp::VizView view = state::picture(streaming);
             renderer.render(view, streaming, esp_timer_get_time(), out);
             shown = &renderer.preview();
+            float level = 0.f;  // the mean brightness of the strip, 1 = every LED at the brightness setting
+            for (const sp::Rgb& c : *shown) level += (float)std::max(c.r, std::max(c.g, c.b)) / (float)std::max(1, settings.brightness);
+            stats.add(view, streaming, shown->empty() ? 0.f : std::min(1.f, level / (float)shown->size()));
         }
         for (size_t i = 0; i < out.size(); i++) strip->setPixelColor((uint16_t)i, out[i].r, out[i].g, out[i].b);
         strip->show();
         uint32_t now = millis();
+        if (now - statsAt >= 5000) {
+            Serial.println(stats.report((float)(now - statsAt) / 1000.f).c_str());
+            statsAt = now;
+        }
         if (now - previewAt >= 200) {  // the web UI draws the strip
             previewAt = now;
             state::publishPreview(*shown);

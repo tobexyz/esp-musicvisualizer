@@ -46,6 +46,10 @@ pio run -e esp32dev -t upload          # ESP32 DevKit; use esp32-s3, esp32-c3 or
 pio device monitor
 ```
 
+The monitor shows a status line every 5 seconds and, while music plays, a line `viz: ...` with what the device really gets and shows: sets of data per second, beats per
+second, the range of the strongest band, the loudness, and how bright the LEDs are on average (and for how much of the time nearly full). It tells why a picture looks slow or
+lifeless.
+
 The CI of this repository builds all four and attaches `firmware.bin`; a firmware that is already running can be updated in the web UI
 (*System*, *Update*).
 
