@@ -107,7 +107,7 @@ server then gets `pairing_required` and the device does nothing until pairing is
 | Reverse direction | on/off | the strip is mounted the other way round |
 | Without music | dim, rainbow, off | the idle picture |
 | Updates per second | 10 to 50 | what the device asks the server for (the server may send fewer) |
-| Spectrum bands | 8 to 64 | the number of bands asked for |
+| Spectrum bands | 8 to 64 | the number of bands asked for. A strip with fewer LEDs than bands shows the loudest band of each LED's part of the strip (an 8-LED strip with 32 bands: each LED takes four bands); a longer strip blends between two bands |
 | Name | | the name for the network, mDNS and the server's list |
 | Allow any server | on/off | the unpaired access, on by default |
 | Web password | | HTTP basic authentication, user `admin`; none by default |
