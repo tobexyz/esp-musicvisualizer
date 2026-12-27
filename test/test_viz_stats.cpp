@@ -106,3 +106,32 @@ TEST(stats_start_again_after_a_report) {
     CHECK(has(r, "strongest band 10..10%"));
     CHECK(has(r, "LEDs mean 10%"));
 }
+
+TEST(stats_say_how_many_frames_arrive_per_second_and_whether_the_clock_is_synchronised) {
+    VizStats s;
+    s.add(picture(30000, {1000}), true, 0.5f);
+    CHECK(!has(s.report(1.f), "frames/s"));        // nothing known about the link: no words about it
+    s.setLink(500, true, true);                          // 500 frames received so far (the first report has no earlier number: all of them count)
+    s.add(picture(30000, {1000}), true, 0.5f);
+    std::string a = s.report(5.f);
+    CHECK(has(a, "received 100.0 frames/s"));
+    CHECK(has(a, "clock synchronised, playback yes"));
+    s.setLink(500, false, false);                         // none in the next 5 seconds, and the clock is lost
+    s.add(picture(30000, {1000}), true, 0.5f);
+    std::string b = s.report(5.f);
+    CHECK(has(b, "received 0.0 frames/s"));
+    CHECK(has(b, "clock NOT synchronised, playback no"));
+    s.setLink(750, true, true);
+    s.add(picture(30000, {1000}), true, 0.5f);
+    CHECK(has(s.report(5.f), "received 50.0 frames/s"));
+}
+
+TEST(stats_a_counter_that_starts_again_after_a_new_connection_is_not_negative) {
+    VizStats s;
+    s.setLink(1000, true, true);
+    s.add(picture(30000, {1000}), true, 0.5f);
+    s.report(1.f);
+    s.setLink(40, true, true);                           // a new session counts from 0 again
+    s.add(picture(30000, {1000}), true, 0.5f);
+    CHECK(has(s.report(1.f), "received 40.0 frames/s"));
+}

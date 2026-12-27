@@ -47,7 +47,8 @@ pio device monitor
 ```
 
 The monitor shows a status line every 5 seconds and, while music plays, a line `viz: ...` with what the device really gets and shows: sets of data per second, onsets (beats) per
-second and how strong the strongest one was, the range of the strongest band, the loudness, and how bright the LEDs are on average (and for how much of the time nearly full). It tells why a picture looks slow or
+second and how strong the strongest one was, the range of the strongest band, the loudness, and how bright the LEDs are on average (and for how much of the time nearly full), how many frames arrive per second, and whether the clock is
+synchronised and the server says that music plays (frames without playback or from before the clock is synchronised are ignored). It tells why a picture looks slow or
 lifeless.
 
 A board that is not connected to a computer has the same lines in the web UI: the **Log** tab shows the newest lines since the start (about 24 KB; the status line only once a

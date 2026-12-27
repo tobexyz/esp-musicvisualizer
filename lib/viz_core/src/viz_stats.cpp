@@ -32,19 +32,33 @@ void VizStats::add(const VizView& view, bool streaming, float ledLevel) {
     if (ledLevel > 0.8f) ledHigh_++;
 }
 
+void VizStats::setLink(uint32_t framesTotal, bool clockSynced, bool playback) {
+    linkKnown_ = true;
+    framesTotal_ = framesTotal;
+    clockSynced_ = clockSynced;
+    playback_ = playback;
+}
+
 static int percent(float v) { return (int)(v * 100.f + 0.5f); }
 
 std::string VizStats::report(float seconds) {
     if (seconds <= 0.f) seconds = 1.f;
-    char line[200];
+    char line[320];
     if (streamingPictures_ == 0) {
         reset();
         return "viz: no visualizer data";
     }
     const float n = (float)streamingPictures_;
-    snprintf(line, sizeof line, "viz: %.1f sets/s, %.1f onsets/s (strongest %d%%), strongest band %d..%d%% (mean %d%%), loudness %d..%d%%, LEDs mean %d%% (above 80%% for %d%% of the time)",
+    char link[80] = "";
+    if (linkKnown_) {
+        uint32_t received = framesTotal_ >= framesAtLastReport_ ? framesTotal_ - framesAtLastReport_ : framesTotal_;  // a new connection counts from 0
+        framesAtLastReport_ = framesTotal_;
+        snprintf(link, sizeof link, ", received %.1f frames/s, clock %s, playback %s", (double)received / seconds, clockSynced_ ? "synchronised" : "NOT synchronised",
+                 playback_ ? "yes" : "no");
+    }
+    snprintf(line, sizeof line, "viz: %.1f sets/s, %.1f onsets/s (strongest %d%%), strongest band %d..%d%% (mean %d%%), loudness %d..%d%%, LEDs mean %d%% (above 80%% for %d%% of the time)%s",
              (double)sets_ / seconds, (double)onsets_ / seconds, percent(peakMax_), percent(bandMax_ < 0 ? 0.f : bandMin_), percent(std::max(bandMax_, 0.f)), percent(bandSum_ / n),
-             percent(loudMax_ < 0 ? 0.f : loudMin_), percent(std::max(loudMax_, 0.f)), percent(ledSum_ / n), percent((float)ledHigh_ / n));
+             percent(loudMax_ < 0 ? 0.f : loudMin_), percent(std::max(loudMax_, 0.f)), percent(ledSum_ / n), percent((float)ledHigh_ / n), link);
     reset();
     return line;
 }

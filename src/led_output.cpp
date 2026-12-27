@@ -62,6 +62,8 @@ void task(void*) {
         strip->show();
         uint32_t now = millis();
         if (now - statsAt >= 5000) {
+            const state::Link link = state::link();
+            stats.setLink(link.frames, link.clock, link.playback);
             applog::print("%s", stats.report((float)(now - statsAt) / 1000.f).c_str());
             statsAt = now;
         }
