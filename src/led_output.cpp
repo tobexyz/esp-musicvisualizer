@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "applog.h"
+#include "data_watch.h"
 #include "leds.h"
 #include "viz_stats.h"
 #include "state.h"
@@ -34,6 +35,8 @@ void task(void*) {
     uint32_t previewAt = 0;
     sp::VizStats stats;  // one line every 5 seconds: what the server sends and how bright the strip is (the serial monitor)
     uint32_t statsAt = millis();
+    sp::DataWatch watch;  // the data that stops: the strip shows the idle picture then, not the last frame for ever
+    bool wasStale = false;
     while (true) {
         uint32_t v = state::settingsVersion();
         if (v != version || !strip) {
@@ -52,7 +55,13 @@ void task(void*) {
         } else {
             bool streaming = false;
             sp::VizView view = state::picture(streaming);
-            renderer.render(view, streaming, esp_timer_get_time(), out);
+            const int64_t nowMicros = esp_timer_get_time();
+            const bool stale = watch.stale(view, nowMicros);
+            if (stale != wasStale) {
+                wasStale = stale;
+                applog::print(stale ? "viz: no new data for 1.5 s, the strip shows the idle picture" : "viz: data again");
+            }
+            renderer.render(view, streaming && !stale, nowMicros, out);
             shown = &renderer.preview();
             float level = 0.f;  // the mean brightness of the strip, 1 = every LED at the brightness setting
             for (const sp::Rgb& c : *shown) level += (float)std::max(c.r, std::max(c.g, c.b)) / (float)std::max(1, settings.brightness);

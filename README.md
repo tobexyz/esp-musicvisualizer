@@ -114,7 +114,7 @@ server then gets `pairing_required` and the device does nothing until pairing is
 | Flash on beats | on/off | brightens the strip on the beats the server detects. The server reports every rise of the energy of 2 dB or more with a strength from 1 to 255; in loud music most are weak (a tenth of the scale or less), so the strength is stretched: a quarter of the scale and more flashes fully, a weak one still clearly, and below about 3% (noise) not at all |
 | Bass in the middle | on/off | the spectrum is mirrored around the middle |
 | Reverse direction | on/off | the strip is mounted the other way round |
-| Without music | dim, rainbow, off | the idle picture |
+| Without music | dim, rainbow, off | the idle picture. It is shown too when the server's data stops for more than 1.5 seconds (the server is busy, or the music is paused): the strip does not hold the last picture. The Log tab says when that happens and when the data is back |
 | Updates per second | 10 to 50 | what the device asks the server for (the server may send fewer) |
 | Spectrum bands | 8 to 64 | the number of bands asked for. A strip with fewer LEDs than bands shows the loudest band of each LED's part of the strip (an 8-LED strip with 32 bands: each LED takes four bands); a longer strip blends between two bands |
 | Name | | the name for the network, mDNS and the server's list |
