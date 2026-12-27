@@ -21,9 +21,9 @@ private:
 
     int pictures_ = 0;
     int sets_ = 0;
-    int beats_ = 0;
+    int onsets_ = 0;
     int streamingPictures_ = 0;
-    bool lastPeakHigh_ = false;
+    float lastPeak_ = 0.f, peakMax_ = 0.f;
     std::vector<uint16_t> lastSpectrum_;
     float bandMin_ = 2.f, bandMax_ = -1.f, bandSum_ = 0.f;
     float loudMin_ = 2.f, loudMax_ = -1.f;

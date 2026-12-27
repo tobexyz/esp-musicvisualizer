@@ -13,9 +13,10 @@ void VizStats::add(const VizView& view, bool streaming, float ledLevel) {
         sets_++;
         lastSpectrum_ = view.spectrum;
     }
-    bool high = view.peak > 0.6f;
-    if (high && !lastPeakHigh_) beats_++;
-    lastPeakHigh_ = high;
+    // an onset of the server shows as a jump of the peak value (it fades after that), however weak it is
+    if (view.peak > lastPeak_ + 0.001f) onsets_++;
+    lastPeak_ = view.peak;
+    peakMax_ = std::max(peakMax_, view.peak);
     if (!view.spectrum.empty()) {
         float strongest = (float)*std::max_element(view.spectrum.begin(), view.spectrum.end()) / 65535.f;
         bandMin_ = std::min(bandMin_, strongest);
@@ -41,19 +42,20 @@ std::string VizStats::report(float seconds) {
         return "viz: no visualizer data";
     }
     const float n = (float)streamingPictures_;
-    snprintf(line, sizeof line, "viz: %.1f sets/s, %.1f beats/s, strongest band %d..%d%% (mean %d%%), loudness %d..%d%%, LEDs mean %d%% (above 80%% for %d%% of the time)",
-             (double)sets_ / seconds, (double)beats_ / seconds, percent(bandMax_ < 0 ? 0.f : bandMin_), percent(std::max(bandMax_, 0.f)), percent(bandSum_ / n),
+    snprintf(line, sizeof line, "viz: %.1f sets/s, %.1f onsets/s (strongest %d%%), strongest band %d..%d%% (mean %d%%), loudness %d..%d%%, LEDs mean %d%% (above 80%% for %d%% of the time)",
+             (double)sets_ / seconds, (double)onsets_ / seconds, percent(peakMax_), percent(bandMax_ < 0 ? 0.f : bandMin_), percent(std::max(bandMax_, 0.f)), percent(bandSum_ / n),
              percent(loudMax_ < 0 ? 0.f : loudMin_), percent(std::max(loudMax_, 0.f)), percent(ledSum_ / n), percent((float)ledHigh_ / n));
     reset();
     return line;
 }
 
 void VizStats::reset() {
-    pictures_ = sets_ = beats_ = streamingPictures_ = ledHigh_ = 0;
+    pictures_ = sets_ = onsets_ = streamingPictures_ = ledHigh_ = 0;
     bandMin_ = loudMin_ = 2.f;
     bandMax_ = loudMax_ = -1.f;
     bandSum_ = ledSum_ = 0.f;
-    // lastPeakHigh_ and lastSpectrum_ stay: a beat or a set that spans two reports is counted once
+    peakMax_ = 0.f;
+    // lastPeak_ and lastSpectrum_ stay: an onset or a set that spans two reports is counted once
 }
 
 }  // namespace sp
