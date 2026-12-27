@@ -5,6 +5,7 @@
 #include <WiFi.h>
 #include <esp_system.h>
 
+#include "applog.h"
 #include "board.h"
 #include "json.h"
 #include "sendspin_server.h"
@@ -183,6 +184,24 @@ void handlePreview() {
     server.send(200, "application/json", out);
 }
 
+// The system log: the lines from the number in ?since= on. The text is the body; the headers carry what the page needs to ask again.
+void handleLog() {
+    if (!authorized()) return;
+    uint32_t since = (uint32_t)strtoul(server.arg("since").c_str(), nullptr, 10);
+    sp::LogBuffer::Chunk c = applog::since(since);
+    server.sendHeader("X-Log-Next", String((unsigned long)c.next));
+    server.sendHeader("X-Log-Lost", String((unsigned long)c.lost));
+    server.sendHeader("X-Log-Reset", c.reset ? "1" : "0");
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(200, "text/plain; charset=utf-8", c.text.c_str());
+}
+
+void handleLogClear() {
+    if (!authorized()) return;
+    applog::clear();
+    server.send(200, "application/json", "{\"ok\":true}");
+}
+
 void handleTest() {
     if (!authorized()) return;
     sp::Json body;
@@ -258,6 +277,8 @@ void begin() {
     server.on("/api/wifi/scan", HTTP_GET, handleWifiScan);
     server.on("/api/wifi", HTTP_POST, handleWifiSave);
     server.on("/api/preview", HTTP_GET, handlePreview);
+    server.on("/api/log", HTTP_GET, handleLog);
+    server.on("/api/log/clear", HTTP_POST, handleLogClear);
     server.on("/api/test", HTTP_POST, handleTest);
     server.on("/api/reboot", HTTP_POST, handleReboot);
     server.on("/api/reset", HTTP_POST, handleReset);

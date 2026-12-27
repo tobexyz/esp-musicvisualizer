@@ -50,6 +50,10 @@ The monitor shows a status line every 5 seconds and, while music plays, a line `
 second, the range of the strongest band, the loudness, and how bright the LEDs are on average (and for how much of the time nearly full). It tells why a picture looks slow or
 lifeless.
 
+A board that is not connected to a computer has the same lines in the web UI: the **Log** tab shows the newest lines since the start (about 24 KB; the status line only once a
+minute there), also the messages of the system such as Wi-Fi errors, and has a **Copy all** button. The log is kept in memory; a restart empties it (the first lines of the new
+run say why the device restarted).
+
 The CI of this repository builds all four and attaches `firmware.bin`; a firmware that is already running can be updated in the web UI
 (*System*, *Update*).
 

@@ -3,6 +3,7 @@
 #include <WiFi.h>
 #include <esp_system.h>
 
+#include "applog.h"
 #include "led_output.h"
 #include "state.h"
 #include "web_server.h"
@@ -28,14 +29,21 @@ const char* resetReason() {
 
 // A line every few seconds: a monitor that is opened after the start (the USB port of a C3 appears late) shows what the device is doing.
 void status() {
-    static uint32_t last = 0;
+    static uint32_t last = 0, lastLogged = 0;
     if (millis() - last < 5000) return;
     last = millis();
-    Serial.printf("up %lu s, heap %u, tx %.1f dBm, %s, %s%s\n", (unsigned long)(millis() / 1000), (unsigned)ESP.getFreeHeap(),
-                  (double)WiFi.getTxPower() / 4.0,
-                  wifi_manager::accessPointActive() ? "setup network" : (wifi_manager::online() ? "on the network" : "connecting"),
-                  wifi_manager::accessPointActive() ? wifi_manager::accessPointName().c_str() : wifi_manager::ip().c_str(),
-                  wifi_manager::accessPointActive() ? " (open, 2.4 GHz)" : "");
+    char line[160];
+    snprintf(line, sizeof line, "up %lu s, heap %u, tx %.1f dBm, %s, %s%s", (unsigned long)(millis() / 1000), (unsigned)ESP.getFreeHeap(),
+             (double)WiFi.getTxPower() / 4.0,
+             wifi_manager::accessPointActive() ? "setup network" : (wifi_manager::online() ? "on the network" : "connecting"),
+             wifi_manager::accessPointActive() ? wifi_manager::accessPointName().c_str() : wifi_manager::ip().c_str(),
+             wifi_manager::accessPointActive() ? " (open, 2.4 GHz)" : "");
+    if (lastLogged == 0 || millis() - lastLogged >= 60000) {  // the serial port gets it every 5 seconds, the log (the web UI) once a minute
+        lastLogged = millis();
+        applog::print("%s", line);
+    } else {
+        applog::printSerial("%s", line);
+    }
 }
 
 }  // namespace
@@ -44,16 +52,17 @@ void setup() {
     Serial.begin(115200);
     delay(100);
     Serial.println();
-    Serial.println("esp-musicvisualizer " FW_VERSION);
-    Serial.printf("started after: %s\n", resetReason());
+    applog::begin();
+    applog::print("esp-musicvisualizer " FW_VERSION);
+    applog::print("started after: %s", resetReason());
     state::init();
-    Serial.println("settings loaded");
+    applog::print("settings loaded");
     led_output::start();
-    Serial.println("LED task started");
+    applog::print("LED task started");
     wifi_manager::begin();
-    Serial.println("Wi-Fi started");
+    applog::print("Wi-Fi started");
     web_server::begin();
-    Serial.println("setup done");
+    applog::print("setup done");
 }
 
 void loop() {

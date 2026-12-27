@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <memory>
 
+#include "applog.h"
 #include "leds.h"
 #include "viz_stats.h"
 #include "state.h"
@@ -61,7 +62,7 @@ void task(void*) {
         strip->show();
         uint32_t now = millis();
         if (now - statsAt >= 5000) {
-            Serial.println(stats.report((float)(now - statsAt) / 1000.f).c_str());
+            applog::print("%s", stats.report((float)(now - statsAt) / 1000.f).c_str());
             statsAt = now;
         }
         if (now - previewAt >= 200) {  // the web UI draws the strip

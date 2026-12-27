@@ -23,10 +23,11 @@ button.b{background:var(--acc);color:#fff;border:0;border-radius:6px;padding:8px
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mut);margin-right:6px}.dot.ok{background:var(--ok)}
 canvas{width:100%;height:34px;border-radius:6px;background:#000;display:block}
 .net{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid var(--bd);cursor:pointer}.net:hover{background:var(--bg)}
+textarea#logText{width:100%;height:55vh;min-height:220px;resize:vertical;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:8px;white-space:pre}
 .msg{margin:8px 0;color:var(--mut)}.msg.err{color:var(--bad)}.msg.ok{color:var(--ok)}small{color:var(--mut)}
 </style></head><body>
 <header><h1 id="title">Music Visualizer</h1><span id="conn"><span class="dot" id="dot"></span><span id="connText">…</span></span></header>
-<nav id="nav"><button data-t="status" class="on">Status</button><button data-t="strip">Strip &amp; colors</button><button data-t="wifi">Wi-Fi</button><button data-t="system">System</button></nav>
+<nav id="nav"><button data-t="status" class="on">Status</button><button data-t="strip">Strip &amp; colors</button><button data-t="wifi">Wi-Fi</button><button data-t="system">System</button><button data-t="log">Log</button></nav>
 <main>
 <section id="status" class="on">
  <div class="card"><h2>Strip</h2><canvas id="prev" width="600" height="34"></canvas></div>
@@ -84,13 +85,21 @@ canvas{width:100%;height:34px;border-radius:6px;background:#000;display:block}
   <div class="msg" id="mmsg"></div>
   <small>A factory reset erases the settings and the Wi-Fi network. Holding the BOOT button for 10 seconds does the same.</small></div>
 </section>
+<section id="log">
+ <div class="card"><h2>System log</h2>
+  <div class="row"><button class="b alt" id="logCopy">Copy all</button><button class="b alt" id="logClear">Clear</button><label style="flex:0 0 auto"><input id="logFollow" type="checkbox" checked> Follow</label><small id="logInfo"></small></div>
+  <textarea id="logText" readonly spellcheck="false" wrap="off"></textarea>
+  <div class="msg" id="logMsg"></div>
+  <small>The newest lines since the device started (the buffer holds about 24 KB). Each line starts with the seconds since the start. A line <b>viz:</b> shows what the device gets from the server and how bright the strip is.</small></div>
+</section>
 </main>
 <script>
 const $=id=>document.getElementById(id);let S={},timer=null,pend={};
 async function api(path,opt){const r=await fetch(path,opt);if(r.status===401){location.reload();throw new Error('auth')}return r}
 async function jget(p){return (await api(p)).json()}
 async function jpost(p,b){const r=await api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});return {ok:r.ok,data:await r.json().catch(()=>({}))}}
-function show(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='wifi')scan()}
+let logNext=0,logTimer=null;
+function show(t){clearInterval(logTimer);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='wifi')scan();if(t==='log'){logPoll();logTimer=setInterval(logPoll,2000)}}
 $('nav').onclick=e=>{if(e.target.dataset.t)show(e.target.dataset.t)};
 const F=['ledCount','ledPin','colorOrder','brightness','mode','palette','hue','gain','smoothing','peakFlash','mirror','reverse','idle','rateMax','bins','deviceName','allowUnpaired'];
 function fill(s){S=s;F.forEach(k=>{const e=$(k);if(!e||document.activeElement===e)return;if(e.type==='checkbox')e.checked=!!s[k];else e.value=s[k];const o=e.nextElementSibling;if(o&&o.tagName==='OUTPUT')o.textContent=s[k]});$('title').textContent=s.deviceName;amps()}
@@ -115,5 +124,14 @@ async function status(){try{const s=await jget('/api/status');const l=s.sendspin
  kv('dev',[['Name',s.name],['Firmware',s.fw],['Network',s.wifi.ssid?s.wifi.ssid+' ('+s.wifi.rssi+' dBm)':(s.wifi.ap?'setup network '+s.wifi.ap:'–')],['Access point',s.wifi.bssid||'–'],['Address',s.wifi.ip],['Host name',s.wifi.host+'.local'],['Port',s.sendspin.port],['LEDs',s.leds.count+' on GPIO '+s.leds.pin],['Free memory',s.heap+' bytes'],['Uptime',Math.floor(s.uptime/60)+' min']]);
  $('wnow').textContent=s.wifi.ssid?'Connected to '+s.wifi.ssid:(s.wifi.ap?'Not connected. Setup network: '+s.wifi.ap:'Not connected');$('hostline').textContent=s.wifi.host+'.local'}catch(e){$('connText').textContent='no answer'}}
 async function prev(){if(!$('status').classList.contains('on'))return;try{const p=await jget('/api/preview');const c=$('prev'),x=c.getContext('2d'),n=p.n,w=c.width/n;for(let i=0;i<n;i++){x.fillStyle='#'+p.hex.substr(i*6,6);x.fillRect(i*w,0,Math.ceil(w),c.height)}}catch(e){}}
+async function logPoll(){if(!$('log').classList.contains('on'))return;try{const r=await api('/api/log?since='+logNext);const text=await r.text();const ta=$('logText');
+ if(r.headers.get('X-Log-Reset')==='1')ta.value='';
+ const lost=+r.headers.get('X-Log-Lost')||0;let add=(lost?'[... '+lost+' older lines are gone from the buffer]\n':'')+text;
+ if(add){const stick=$('logFollow').checked;ta.value=(ta.value+add).slice(-80000);if(stick)ta.scrollTop=ta.scrollHeight}
+ logNext=+r.headers.get('X-Log-Next')||0;$('logInfo').textContent=ta.value?ta.value.split('\n').length-1+' lines':'no lines yet'}catch(e){$('logInfo').textContent='no answer'}}
+$('logClear').onclick=async()=>{await jpost('/api/log/clear');$('logText').value='';msg('logMsg','Cleared','ok')};
+$('logCopy').onclick=async()=>{const ta=$('logText');let ok=false;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(ta.value);ok=true}}catch(e){}
+ if(!ok){ta.focus();ta.select();try{ok=document.execCommand('copy')}catch(e){}ta.setSelectionRange(0,0)}
+ msg('logMsg',ok?'Copied':'Copying is blocked here: select the text in the box and copy it',ok?'ok':'err')};
 jget('/api/settings').then(fill);status();setInterval(status,2000);setInterval(prev,250);
 </script></body></html>)HTML";

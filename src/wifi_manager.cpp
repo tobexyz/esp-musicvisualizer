@@ -4,6 +4,7 @@
 #include <ESPmDNS.h>
 #include <WiFi.h>
 
+#include "applog.h"
 #include "sendspin_server.h"
 #include "state.h"
 #include "store.h"
@@ -58,11 +59,11 @@ void startAccessPoint() {
     char buf[32];
     snprintf(buf, sizeof(buf), "MusicViz-%02X%02X", m[4], m[5]);
     gApName = buf;
-    Serial.printf("Wi-Fi: starting the setup network %s\n", gApName.c_str());
+    applog::print("Wi-Fi: starting the setup network %s", gApName.c_str());
     setMode(WIFI_AP_STA);  // the station side stays on: the scan of networks and the reconnect
-    Serial.printf("Wi-Fi: radio on, transmit power %d (units of 0.25 dBm)\n", (int)WiFi.getTxPower());
+    applog::print("Wi-Fi: radio on, transmit power %d (units of 0.25 dBm)", (int)WiFi.getTxPower());
     WiFi.softAP(gApName.c_str());  // an open network: it only exists for the setup
-    Serial.println("Wi-Fi: setup network up");
+    applog::print("Wi-Fi: setup network up");
     delay(100);
     dns.setErrorReplyCode(DNSReplyCode::NoError);
     dns.start(53, "*", WiFi.softAPIP());  // every name leads to the setup page: the captive portal
@@ -101,7 +102,7 @@ void roamIfBetter(uint32_t now) {
         uint8_t target[6];
         memcpy(target, WiFi.BSSID(bestIndex), 6);
         int channel = WiFi.channel(bestIndex);
-        Serial.printf("Wi-Fi: access point %s at %d dBm instead of %d dBm: moving\n", WiFi.BSSIDstr(bestIndex).c_str(), best, current);
+        applog::print("Wi-Fi: access point %s at %d dBm instead of %d dBm: moving", WiFi.BSSIDstr(bestIndex).c_str(), best, current);
         WiFi.scanDelete();
         store::Wifi w = store::loadWifi();
         WiFi.disconnect();
@@ -192,7 +193,7 @@ void loop() {
             store::Wifi w = store::loadWifi();
             WiFi.disconnect();
             WiFi.begin(w.ssid.c_str(), w.password.c_str());
-            Serial.println("Wi-Fi: the chosen access point is gone: any access point again");
+            applog::print("Wi-Fi: the chosen access point is gone: any access point again");
         }
         if (now - gLostSince > kFallbackMillis) {
             startAccessPoint();
