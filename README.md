@@ -46,8 +46,8 @@ pio run -e esp32dev -t upload          # ESP32 DevKit; use esp32-s3, esp32-c3 or
 pio device monitor
 ```
 
-The monitor shows a status line every 5 seconds and, while music plays, a line `viz: ...` with what the device really gets and shows: sets of data per second, beats per
-second, the range of the strongest band, the loudness, and how bright the LEDs are on average (and for how much of the time nearly full). It tells why a picture looks slow or
+The monitor shows a status line every 5 seconds and, while music plays, a line `viz: ...` with what the device really gets and shows: sets of data per second, onsets (beats) per
+second and how strong the strongest one was, the range of the strongest band, the loudness, and how bright the LEDs are on average (and for how much of the time nearly full). It tells why a picture looks slow or
 lifeless.
 
 A board that is not connected to a computer has the same lines in the web UI: the **Log** tab shows the newest lines since the start (about 24 KB; the status line only once a
@@ -110,7 +110,7 @@ server then gets `pairing_required` and the device does nothing until pairing is
 | Colours | rainbow, fire, ocean, forest, green to red, one colour | palette along the strip; *Hue* picks the one colour |
 | Sensitivity | 10 to 400 % | gain on the data of the server (the noise floor of -53 dB is cut off) |
 | Smoothing | 0 to 100 | how slowly bars fall |
-| Flash on beats | on/off | brightens the strip on the beats the server detects |
+| Flash on beats | on/off | brightens the strip on the beats the server detects. The server reports every rise of the energy of 2 dB or more with a strength from 1 to 255; in loud music most are weak (a tenth of the scale or less), so the strength is stretched: a quarter of the scale and more flashes fully, a weak one still clearly, and below about 3% (noise) not at all |
 | Bass in the middle | on/off | the spectrum is mirrored around the middle |
 | Reverse direction | on/off | the strip is mounted the other way round |
 | Without music | dim, rainbow, off | the idle picture |

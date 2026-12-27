@@ -10,6 +10,11 @@ inline float clamp01(float v) { return v < 0.f ? 0.f : v > 1.f ? 1.f : v; }
 inline uint8_t byteOf(float v) { return (uint8_t)(clamp01(v) * 255.f + 0.5f); }
 }  // namespace
 
+float onsetAmount(float peak) {
+    if (peak < 0.03f) return 0.f;
+    return clamp01(std::sqrt(peak / 0.3f));
+}
+
 Rgb hsv(float h, float s, float v) {
     h = std::fmod(h, 360.f);
     if (h < 0) h += 360.f;
@@ -65,7 +70,7 @@ void Renderer::configure(const Settings& settings) {
     agc_ = 0;
     hue_ = 0;
     kick_ = 0;
-    beatSeen_ = false;
+    lastPeak_ = 0.f;
     for (int i = 0; i < 256; i++) gamma_[i] = (uint8_t)(std::pow(i / 255.f, 2.2f) * 255.f + 0.5f);
 }
 
@@ -149,12 +154,13 @@ void Renderer::disco(const VizView& view, float dt, float fall, std::vector<Rgb>
     const float ref = std::max(agc_, 0.12f);                 // a quiet passage is not stretched into noise
     const float life = clamp01(top / 0.05f);                 // 0 in silence: the strip is dark then, with sound at least a glow stays
 
-    bool beat = s_.peakFlash && view.peak > 0.6f;
-    if (beat && !beatSeen_) {
+    // an onset is a rise of the peak value (it fades after that); a weak one counts too, a little less
+    const float onset = onsetAmount(view.peak);
+    if (s_.peakFlash && onset > 0.f && view.peak > lastPeak_ + 0.002f) {
         hue_ += 47.f;
-        kick_ = 1.f;
+        kick_ = std::max(kick_, onset);
     }
-    beatSeen_ = beat;
+    lastPeak_ = view.peak;
     kick_ *= std::pow(0.5f, dt / 0.12f);
     hue_ = std::fmod(hue_ + dt * (6.f + 50.f * loud_), 360.f);
 
@@ -229,7 +235,7 @@ void Renderer::render(const VizView& view, bool streaming, int64_t nowMicros, st
             Rgb c = paletteColor(s_.palette, s_.hue, s_.palette == "single" ? 0.f : t);
             out[i] = Rgb{(uint8_t)(c.r * v), (uint8_t)(c.g * v), (uint8_t)(c.b * v)};
         }
-        flash(out, view.peak);
+        flash(out, onsetAmount(view.peak));
         finish(out);
         return;
     }
@@ -254,7 +260,7 @@ void Renderer::render(const VizView& view, bool streaming, int64_t nowMicros, st
             float t = n > 1 ? (float)hold / (n - 1) : 0.f;
             out[hold] = paletteColor(s_.palette, s_.hue, t);
         }
-        if (s_.peakFlash) flash(out, view.peak);
+        if (s_.peakFlash) flash(out, onsetAmount(view.peak));
         finish(out);
         return;
     }
@@ -271,7 +277,7 @@ void Renderer::render(const VizView& view, bool streaming, int64_t nowMicros, st
         float v = smooth_[i];
         out[i] = Rgb{(uint8_t)(c.r * v), (uint8_t)(c.g * v), (uint8_t)(c.b * v)};
     }
-    if (s_.peakFlash) flash(out, view.peak);
+    if (s_.peakFlash) flash(out, onsetAmount(view.peak));
     finish(out);
 }
 
