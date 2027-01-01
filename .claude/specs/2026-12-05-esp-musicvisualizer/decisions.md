@@ -57,7 +57,7 @@ stronger one of the same network (not while music plays). The tests of the proto
 
 ## 2026-12-25: ESP32-C3 Super Mini (owner has the board; the visualizer only, no player)
 
-- **D15 The pins depend on the chip, by a build flag.** `lib/viz_core/src/board.h` gives `VIZ_DEFAULT_LED_PIN` and `VIZ_BUTTON_PIN`; the environments of the C3 set `-DVIZ_CHIP_ESP32C3`.
+- **D15 The pins depend on the chip, by a build flag.** `lib/viz_core/src/viz_board.h` gives `VIZ_DEFAULT_LED_PIN` and `VIZ_BUTTON_PIN`; the environments of the C3 set `-DVIZ_CHIP_ESP32C3`.
   The flag is used and not `CONFIG_IDF_TARGET_ESP32C3`, because the tested core never includes `sdkconfig.h`, so the macro would be missing there and the default would silently be the classic one.
   Classic ESP32 and S3 keep GPIO 16 and GPIO 0 (existing devices are not affected: a stored pin stays). Reason: the C3 has no usable GPIO 16 (flash) and its BOOT button is GPIO 9;
   the first made the default strip pin wrong, the second made the 10 s factory reset impossible on every C3 board, including the generic `esp32-c3` environment.

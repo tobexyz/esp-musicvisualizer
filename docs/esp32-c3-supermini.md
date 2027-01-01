@@ -22,7 +22,7 @@ holding BOOT), then release BOOT. The chip is then in its download mode and show
 
 ## Pins
 
-The defaults of a C3 build (`lib/viz_core/src/board.h`):
+The defaults of a C3 build (`lib/viz_core/src/viz_board.h`):
 
 | Function | Pin |
 |---|---|

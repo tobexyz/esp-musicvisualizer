@@ -1,4 +1,4 @@
-#include "board.h"
+#include "viz_board.h"
 #include "check.h"
 #include "settings.h"
 

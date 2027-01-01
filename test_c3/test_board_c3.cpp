@@ -1,5 +1,5 @@
 // The pins of a build for the ESP32-C3 (-DVIZ_CHIP_ESP32C3, set by the PlatformIO environments esp32-c3 and esp32-c3-supermini).
-#include "board.h"
+#include "viz_board.h"
 #include "check.h"
 #include "settings.h"
 
