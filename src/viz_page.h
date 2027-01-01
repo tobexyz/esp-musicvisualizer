@@ -13,6 +13,7 @@ static const char kVizSections[] PROGMEM = R"HTML(<section id="status" class="on
  <div class="card"><h2>Strip</h2><canvas id="prev" width="600" height="34"></canvas></div>
  <div class="card"><h2>Music server</h2><div id="link"></div></div>
  <div class="card"><h2>Device</h2><div id="dev"></div></div>
+ <div class="card"><h2>Log</h2><pre id="log" style="margin:0;white-space:pre-wrap;font-size:12px;color:var(--mut)"></pre></div>
 </section>
 <section id="strip">
  <div class="card"><h2>Strip</h2>
@@ -65,7 +66,7 @@ async function status(){try{const s=await jget('/api/status');const l=s.sendspin
  $('dot').className='dot'+(l.playback&&l.role?' ok':'');$('connText').textContent=l.playback&&l.role?'receiving music':l.connected?'connected':'waiting for a server';
  kv('link',[['State',l.phase],['Server',l.server||'–'],['Session',l.awaitingGesture?'a server wants to pair: hold the BOOT button for 2 s':l.codeAttempt?'pairing with the code…':l.paired?'paired (long-term key)':'unpaired'],['Visualizer role',l.role?'active':'no'],['Music playing',l.playback?'yes':'no'],['Clock synchronised',l.clock?'yes':'no'],['Frames received',l.frames],['Last connection ended',l.lastClose||'–'],['Device id',l.clientId]]);
  kv('dev',[['Name',s.name],['Firmware',s.fw],['Network',s.wifi.ssid?s.wifi.ssid+' ('+s.wifi.rssi+' dBm)':(s.wifi.ap?'setup network '+s.wifi.ap:'–')],['Access point',s.wifi.bssid||'–'],['Address',s.wifi.ip],['Host name',s.wifi.host+'.local'],['Port',s.sendspin.port],['LEDs',s.leds.count+' on GPIO '+s.leds.pin],['Free memory',s.heap+' bytes'],['Uptime',Math.floor(s.uptime/60)+' min']]);
- $('wnow').textContent=s.wifi.ssid?'Connected to '+s.wifi.ssid:(s.wifi.ap?'Not connected. Setup network: '+s.wifi.ap:'Not connected');$('hostline').textContent=s.wifi.host+'.local'}catch(e){$('connText').textContent='no answer'}}
+ $('log').textContent=(s.log||[]).slice().reverse().join('\n');$('wnow').textContent=s.wifi.ssid?'Connected to '+s.wifi.ssid:(s.wifi.ap?'Not connected. Setup network: '+s.wifi.ap:'Not connected');$('hostline').textContent=s.wifi.host+'.local'}catch(e){$('connText').textContent='no answer'}}
 async function prev(){if(!$('status').classList.contains('on'))return;try{const p=await jget('/api/preview');const c=$('prev'),x=c.getContext('2d'),n=p.n,w=c.width/n;for(let i=0;i<n;i++){x.fillStyle='#'+p.hex.substr(i*6,6);x.fillRect(i*w,0,Math.ceil(w),c.height)}}catch(e){}}
 jget('/api/settings').then(fill);status();setInterval(status,2000);setInterval(prev,250);
 )HTML";

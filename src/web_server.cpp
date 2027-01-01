@@ -2,6 +2,7 @@
 
 #include <esp_system.h>
 
+#include "event_log.h"
 #include "json.h"
 #include "sendspin_server.h"
 #include "pairing_web.h"
@@ -58,6 +59,9 @@ void handleStatus() {
     leds.set("count", sp::Json::integer(s.ledCount));
     leds.set("pin", sp::Json::integer(s.ledPin));
     j.set("leds", leds);
+    sp::Json log = sp::Json::array();  // the newest lines of what the device does (the kit's event log; the serial port is not always at hand)
+    for (const std::string& line : event_log::lines()) log.push(sp::Json::string(line));
+    j.set("log", log);
     sendJson(200, j);
 }
 

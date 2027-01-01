@@ -54,3 +54,17 @@ Newest decision wins. **OPEN** entries need the owner.
 `lib/sendspin_core` (the protocol) is now the library esp-sendspin-core, a separate repository shared with esp-speaker (PlatformIO takes it from git, pinned to the tag `v1.0.0`). The visualizer is a role of its session (`VisualizerRole`); the settings and the renderer stay here, in `lib/viz_core`. The header `base64.h` is `sp_base64.h` in the library (it hid the
 `base64.h` of the Arduino core). The Wi-Fi manager got what the speaker learned: at the connection the strongest access point of the network is taken, and a device with a weak signal moves to a clearly
 stronger one of the same network (not while music plays). The tests of the protocol (crypto, Noise interoperability, session) are in the library's repository.
+
+## 2026-12-25: ESP32-C3 Super Mini (owner has the board; the visualizer only, no player)
+
+- **D15 The pins depend on the chip, by a build flag.** `lib/viz_core/src/board.h` gives `VIZ_DEFAULT_LED_PIN` and `VIZ_BUTTON_PIN`; the environments of the C3 set `-DVIZ_CHIP_ESP32C3`.
+  The flag is used and not `CONFIG_IDF_TARGET_ESP32C3`, because the tested core never includes `sdkconfig.h`, so the macro would be missing there and the default would silently be the classic one.
+  Classic ESP32 and S3 keep GPIO 16 and GPIO 0 (existing devices are not affected: a stored pin stays). Reason: the C3 has no usable GPIO 16 (flash) and its BOOT button is GPIO 9;
+  the first made the default strip pin wrong, the second made the 10 s factory reset impossible on every C3 board, including the generic `esp32-c3` environment.
+- **D16 A separate environment for the Super Mini** (`extends = env:esp32-c3`): same chip, same board definition (`esp32-c3-devkitm-1`, known to build in the CI); its own name
+  and firmware file, and a page of its own. A PlatformIO board definition of the Super Mini was not used: it could not be checked in the sandbox (no registry access).
+- **O7 Wi-Fi power on Super Mini clones** (resolved by D17 as a try, to be confirmed). First run, 2026-12-25: the firmware ran stable (status line every 5 s, heap 194 KB, "setup network
+  MusicViz-3608") but the owner did not see the network.
+- **D17 Lower transmit power for the Super Mini only.** `VIZ_WIFI_TX_POWER=WIFI_POWER_8_5dBm` in the environment `esp32-c3-supermini`; the product hands it to the kit (`kit::Config::wifiTxPower`, esp-device-kit 0.3.0), whose `wifi_manager.cpp` applies it after every
+  `WiFi.mode(...)`. Other boards keep the default. It is the usual cure for these clones, but a **hypothesis**: confirm that the network is visible with it, and then whether the range is enough.
+

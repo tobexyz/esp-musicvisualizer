@@ -16,9 +16,13 @@ struct Rgb {
 Rgb paletteColor(const std::string& palette, int hue, float t);
 Rgb hsv(float hueDegrees, float saturation, float value);
 
+/// How much an onset counts, 0 to 1, for the peak value of the view (the strength of the server's onset, 1 to 255 of 255, fading). The server reports every rise of the
+/// energy of 2 dB or more; in loud music most onsets are weak (0.03 to 0.3), so the strength is stretched: 0.3 and more is the full amount, below 0.03 is noise (0).
+float onsetAmount(float peak);
+
 class Renderer {
 public:
-    Renderer() : peakHold_(0), peakHoldAge_(0), loud_(0), last_(0), phase_(0), agc_(0), hue_(0), kick_(0), beatSeen_(false) {}
+    Renderer() : peakHold_(0), peakHoldAge_(0), loud_(0), last_(0), phase_(0), agc_(0), hue_(0), kick_(0), lastPeak_(0) {}
 
     void configure(const Settings& settings);
 
@@ -47,7 +51,7 @@ private:
     float agc_;       // disco: the loudest band lately (the automatic gain)
     float hue_;       // disco: where the colours of the strip are, in degrees
     float kick_;      // disco: the brightness added by the last beat, fading
-    bool beatSeen_;   // disco: the beat of the last picture is not taken twice
+    float lastPeak_;  // disco: the peak value of the last picture: a rise is a new onset, the fading of the last one is not
     uint8_t gamma_[256];
 };
 

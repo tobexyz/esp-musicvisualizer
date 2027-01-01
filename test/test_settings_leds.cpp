@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <cstdlib>
+#include <cmath>
+#include <set>
 
 #include "check.h"
 #include "leds.h"
@@ -460,4 +462,288 @@ TEST(leds_palettes_cover_the_range_without_overflow) {
     CHECK(green.r == 0 && green.g == 255);
     Rgb blue = sp::hsv(240, 1, 1);
     CHECK(blue.b == 255 && blue.r == 0);
+}
+
+// ---- a strip with fewer LEDs than bands: every band must show on the strip (a strip of 8 LEDs showed two flashing LEDs and slowly drifting colours
+// on the others: every LED read one point of the 32 bands, and a loud band between two points was not seen at all)
+
+// the bands as a spectrum: band `loud` at full, the others silent
+static std::vector<uint16_t> oneBand(size_t bins, size_t loud) {
+    std::vector<uint16_t> v(bins, 0);
+    v[loud] = 60000;
+    return v;
+}
+
+static int brightest(const std::vector<Rgb>& out) {
+    int at = 0;
+    for (size_t i = 1; i < out.size(); i++)
+        if (sum(out[i]) > sum(out[at])) at = (int)i;
+    return at;
+}
+
+TEST(leds_spectrum_every_band_shows_on_a_short_strip) {
+    for (int leds : {4, 8, 12}) {
+        for (size_t band = 0; band < 32; band++) {
+            Settings s;
+            s.ledCount = leds;
+            s.brightness = 255;
+            s.peakFlash = false;
+            s.smoothing = 0;
+            sp::Renderer r;
+            r.configure(s);
+            std::vector<Rgb> out;
+            r.render(view(30000, oneBand(32, band)), true, 1000000, out);
+            int lit = 0;
+            for (auto& c : out) lit += sum(c) > 100 ? 1 : 0;
+            CHECK(lit >= 1);  // a loud band is seen, whichever it is
+            // and it is seen where it belongs: the strip runs from the low to the high bands
+            int expected = (int)((band + 0.5f) * leds / 32.f);
+            CHECK(std::abs(brightest(out) - expected) <= 1);
+        }
+    }
+}
+
+TEST(leds_disco_every_band_shows_on_a_short_strip_as_the_brightest_led) {
+    for (size_t band = 0; band < 32; band++) {
+        Settings s = discoSettings(8);
+        sp::Renderer r;
+        r.configure(s);
+        std::vector<Rgb> out;
+        r.render(view(30000, oneBand(32, band)), true, 1000000, out);
+        int expected = (int)((band + 0.5f) * 8 / 32.f);
+        CHECK(std::abs(brightest(out) - expected) <= 1);
+        // clearly brighter than the LED farthest from it: the others are not just as bright (the picture is not a drifting glow)
+        int farthest = expected < 4 ? 7 : 0;
+        CHECK(sum(out[brightest(out)]) > 2 * sum(out[farthest]));
+    }
+}
+
+TEST(leds_spectrum_mirror_on_a_short_strip_puts_the_low_bands_in_the_middle) {
+    Settings s;
+    s.ledCount = 8;
+    s.brightness = 255;
+    s.peakFlash = false;
+    s.smoothing = 0;
+    s.mirror = true;
+    sp::Renderer low, high;
+    low.configure(s);
+    high.configure(s);
+    std::vector<Rgb> a, b;
+    low.render(view(30000, oneBand(32, 1)), true, 1000000, a);
+    high.render(view(30000, oneBand(32, 30)), true, 1000000, b);
+    CHECK(sum(a[3]) > 100 || sum(a[4]) > 100);
+    CHECK(sum(a[0]) < sum(a[3]) && sum(a[7]) < sum(a[4]));
+    CHECK(sum(b[0]) > 100 || sum(b[7]) > 100);
+    CHECK(sum(b[3]) < sum(b[0]) + sum(b[7]));
+}
+
+TEST(leds_a_long_strip_keeps_its_picture_a_loud_band_lights_a_few_neighbours) {
+    Settings s;
+    s.ledCount = 60;
+    s.brightness = 255;
+    s.peakFlash = false;
+    s.smoothing = 0;
+    sp::Renderer r;
+    r.configure(s);
+    std::vector<Rgb> out;
+    r.render(view(30000, oneBand(32, 10)), true, 1000000, out);
+    int lit = 0;
+    for (auto& c : out) lit += sum(c) > 15 ? 1 : 0;
+    CHECK(lit >= 2 && lit <= 8);
+    CHECK(std::abs(brightest(out) - 19) <= 2);  // band 10 of 32 is at 10/31 of 60 LEDs
+}
+
+// the bands of every LED of a strip of 8 with 32 bands: from the band nearest to the start of its part of the strip to the one nearest to its end (the bands
+// at the borders belong to both LEDs, no band to none)
+TEST(leds_spectrum_each_led_of_a_short_strip_shows_exactly_the_bands_of_its_part) {
+    const int first[8] = {0, 4, 8, 12, 16, 19, 23, 27};
+    const int last[8] = {4, 8, 12, 16, 19, 23, 27, 31};
+    for (int band = 0; band < 32; band++) {
+        Settings s;
+        s.ledCount = 8;
+        s.brightness = 255;
+        s.palette = "single";  // one colour: the brightness tells
+        s.peakFlash = false;
+        s.smoothing = 0;
+        sp::Renderer r;
+        r.configure(s);
+        std::vector<Rgb> out;
+        r.render(view(30000, oneBand(32, (size_t)band)), true, 1000000, out);
+        for (int led = 0; led < 8; led++) {
+            bool shown = sum(out[led]) > 100;
+            bool belongs = band >= first[led] && band <= last[led];
+            CHECK(shown == belongs);
+        }
+    }
+}
+
+TEST(leds_spectrum_a_long_strip_is_smooth_between_two_bands) {
+    Settings s;
+    s.ledCount = 60;
+    s.brightness = 255;
+    s.palette = "single";
+    s.peakFlash = false;
+    s.smoothing = 0;
+    sp::Renderer r;
+    r.configure(s);
+    std::vector<Rgb> out;
+    r.render(view(30000, oneBand(32, 10)), true, 1000000, out);
+    // from the loud band to the quiet one beside it the LEDs get dimmer step by step (about two LEDs per band)
+    std::set<int> levels;
+    for (int i = 19; i <= 22; i++) levels.insert(sum(out[i]));
+    CHECK(levels.size() >= 3);
+    CHECK(sum(out[19]) > sum(out[20]) && sum(out[20]) > sum(out[21]));
+}
+
+TEST(leds_spectrum_mirror_with_an_odd_number_of_leds_shows_the_low_bands_on_the_middle_led) {
+    Settings s;
+    s.ledCount = 9;
+    s.brightness = 255;
+    s.palette = "single";
+    s.peakFlash = false;
+    s.smoothing = 0;
+    s.mirror = true;
+    sp::Renderer r;
+    r.configure(s);
+    std::vector<Rgb> out;
+    r.render(view(30000, oneBand(32, 3)), true, 1000000, out);  // the middle LED covers both sides of the fold: the lowest bands up to band 3
+    CHECK(sum(out[4]) > 100);
+    CHECK_EQ(sum(out[0]), 0);
+    CHECK_EQ(sum(out[8]), 0);
+}
+
+// ---- onsets of any strength: the server sends one for every rise of the energy of 2 dB or more (strength 1 to 255 of 255); in loud music most are weak (0.03 to 0.3)
+TEST(leds_the_amount_of_an_onset_grows_with_its_strength_and_a_weak_one_is_still_clearly_there) {
+    CHECK_EQ(sp::onsetAmount(0.f), 0.f);
+    CHECK_EQ(sp::onsetAmount(-1.f), 0.f);
+    CHECK_EQ(sp::onsetAmount(0.029f), 0.f);       // below about strength 8 of 255: the noise of the detector
+    CHECK(std::fabs(sp::onsetAmount(0.03f) - 0.316f) < 0.01f);
+    CHECK(std::fabs(sp::onsetAmount(0.075f) - 0.5f) < 0.01f);
+    CHECK(std::fabs(sp::onsetAmount(0.15f) - 0.707f) < 0.01f);
+    CHECK_EQ(sp::onsetAmount(0.3f), 1.f);
+    CHECK_EQ(sp::onsetAmount(1.f), 1.f);
+    CHECK(sp::onsetAmount(0.1f) < sp::onsetAmount(0.2f));
+}
+
+static int total(const std::vector<Rgb>& v) {
+    int t = 0;
+    for (auto& c : v) t += sum(c);
+    return t;
+}
+
+TEST(leds_a_weak_onset_flashes_the_strip_and_one_below_the_limit_does_not) {
+    Settings s;
+    s.ledCount = 6;
+    s.brightness = 255;
+    s.mode = "pulse";
+    auto flashed = [&](float peak) {
+        sp::Renderer r;
+        r.configure(s);
+        std::vector<Rgb> out;
+        r.render(view(0, {0, 0}), true, 1000000, out);
+        r.render(view(0, {0, 0}, peak), true, 1016666, out);
+        return total(out);
+    };
+    int none = flashed(0.f);
+    int weak = flashed(0.1f);
+    int strong = flashed(0.6f);
+    CHECK_EQ(none, 0);
+    CHECK(weak > 600);          // 6 LEDs: clearly lit
+    CHECK(strong > weak);
+    CHECK_EQ(flashed(0.02f), 0);
+    // the same in the other modes
+    s.mode = "vu";
+    CHECK(flashed(0.1f) > 600);
+    s.mode = "spectrum";
+    CHECK(flashed(0.1f) > 600);
+    CHECK_EQ(flashed(0.02f), 0);
+}
+
+TEST(leds_disco_a_weak_onset_changes_the_colours_like_a_strong_one) {
+    auto jump = [&](float peak) {
+        Settings s = discoSettings(10);
+        sp::Renderer r;
+        r.configure(s);
+        std::vector<Rgb> before, after;
+        auto frame = [&](int64_t at, float p, std::vector<Rgb>& out) { r.render(view(30000, std::vector<uint16_t>(8, 30000), p), true, at, out); };
+        frame(1000000, 0.f, before);
+        frame(1016666, peak, after);
+        frame(1033333, 0.f, after);
+        int d = 0;
+        for (int i = 0; i < 10; i++) d += distance(before[i], after[i]);
+        return d;
+    };
+    CHECK(jump(0.f) < 150);        // only the slow drift
+    CHECK(jump(0.1f) > 300);       // a weak onset (strength 25 of 255)
+    CHECK(jump(0.04f) > 300);      // a very weak one (strength 10)
+    CHECK(jump(0.02f) < 150);      // below the limit
+    CHECK(jump(0.6f) > 300);
+}
+
+TEST(leds_disco_the_fading_of_one_onset_is_not_a_second_one_and_a_new_rise_is) {
+    Settings s = discoSettings(10);
+    sp::Renderer r;
+    r.configure(s);
+    std::vector<Rgb> a, b, c, d, e;
+    auto frame = [&](int64_t at, float p, std::vector<Rgb>& out) { r.render(view(30000, std::vector<uint16_t>(8, 30000), p), true, at, out); };
+    frame(1000000, 0.f, a);
+    frame(1016666, 0.3f, b);   // the onset: the colours jump
+    frame(1033333, 0.25f, c);  // fading
+    frame(1050000, 0.2f, d);   // fading
+    int fading = 0;
+    for (int i = 0; i < 10; i++) fading += distance(c[i], d[i]);
+    CHECK(fading < 150);       // no second jump while it fades
+    frame(1066666, 0.4f, e);   // the next onset is stronger than what is left of the last: a rise
+    int second = 0;
+    for (int i = 0; i < 10; i++) second += distance(d[i], e[i]);
+    CHECK(second > 300);
+}
+
+static int brightness(const std::vector<Rgb>& v) {  // the colours are at full value, so the strongest channel is the level of the LED
+    int t = 0;
+    for (auto& c : v) t += std::max(c.r, std::max(c.g, c.b));
+    return t;
+}
+
+TEST(leds_disco_a_stronger_onset_lifts_the_strip_more_and_a_weak_one_does_not_take_back_a_lift) {
+    std::vector<uint16_t> bands = {30000, 5000, 5000, 5000, 5000, 5000, 5000, 5000};  // room above most LEDs
+    auto run = [&](std::vector<float> peaks) {
+        Settings s = discoSettings(10);
+        sp::Renderer r;
+        r.configure(s);
+        std::vector<Rgb> out;
+        int64_t at = 1000000;
+        for (float p : peaks) {
+            r.render(view(30000, bands, p), true, at, out);
+            at += 16666;
+        }
+        return brightness(out);
+    };
+    int none = run({0.f, 0.f});
+    int weak = run({0.f, 0.05f});
+    int strong = run({0.f, 0.6f});
+    CHECK(weak > none + 20);
+    CHECK(strong > weak + 20);
+    // a strong onset and, two pictures later, a weaker one: the lift of the strong one is not replaced by the smaller lift of the weak one
+    int both = run({0.f, 0.6f, 0.f, 0.1f});
+    int onlyWeak = run({0.f, 0.f, 0.f, 0.1f});
+    CHECK(both > onlyWeak + 20);
+}
+
+TEST(leds_disco_a_new_configuration_forgets_the_last_peak) {
+    Settings s = discoSettings(10);
+    auto bands = std::vector<uint16_t>(8, 30000);
+    sp::Renderer fresh;
+    fresh.configure(s);
+    std::vector<Rgb> expected;
+    fresh.render(view(30000, bands, 0.4f), true, 1016666, expected);   // the first picture with an onset: the colours jump
+    sp::Renderer r;
+    r.configure(s);
+    std::vector<Rgb> before, after;
+    r.render(view(30000, bands, 0.4f), true, 1000000, before);
+    r.configure(s);
+    r.render(view(30000, bands, 0.4f), true, 1016666, after);          // the same value as before, but the renderer starts again: the same onset
+    int d = 0;
+    for (int i = 0; i < 10; i++) d += distance(expected[i], after[i]);
+    CHECK(d < 30);
 }

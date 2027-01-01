@@ -10,6 +10,11 @@ inline float clamp01(float v) { return v < 0.f ? 0.f : v > 1.f ? 1.f : v; }
 inline uint8_t byteOf(float v) { return (uint8_t)(clamp01(v) * 255.f + 0.5f); }
 }  // namespace
 
+float onsetAmount(float peak) {
+    if (peak < 0.03f) return 0.f;
+    return clamp01(std::sqrt(peak / 0.3f));
+}
+
 Rgb hsv(float h, float s, float v) {
     h = std::fmod(h, 360.f);
     if (h < 0) h += 360.f;
@@ -65,7 +70,7 @@ void Renderer::configure(const Settings& settings) {
     agc_ = 0;
     hue_ = 0;
     kick_ = 0;
-    beatSeen_ = false;
+    lastPeak_ = 0.f;
     for (int i = 0; i < 256; i++) gamma_[i] = (uint8_t)(std::pow(i / 255.f, 2.2f) * 255.f + 0.5f);
 }
 
@@ -101,6 +106,37 @@ void Renderer::finish(std::vector<Rgb>& out) {
     }
 }
 
+// The value of the bands at LED i of n. A strip with at least as many LEDs as bands reads the bands at the place of the LED, in between two bands from both
+// (a smooth picture). A shorter strip has more bands than LEDs: an LED that read one point would never see the bands between two points (32 bands on 8 LEDs:
+// a loud band 1 to 3 or 5 to 8 showed nothing, two LEDs flashed and the rest only drifted in colour), so it shows the loudest band of its own part of the
+// strip. With mirror the strip is folded in the middle: the low bands are there, and both halves show the same.
+static float ledBand(const std::vector<float>& band, int n, int i, bool mirror) {
+    const size_t bins = band.size();
+    if (bins == 0 || n <= 0) return 0.f;
+    const float last = (float)(bins - 1);
+    float lo = (float)i / (float)n, hi = (float)(i + 1) / (float)n;  // the part of the strip that belongs to the LED, from 0 to 1
+    if (mirror) {
+        float a = std::fabs(2.f * lo - 1.f), b = std::fabs(2.f * hi - 1.f);
+        bool crossesMiddle = lo < 0.5f && hi > 0.5f;
+        lo = crossesMiddle ? 0.f : std::min(a, b);
+        hi = std::max(a, b);
+    }
+    if ((hi - lo) * last < 1.f) {  // more LEDs than bands (or as many): the place of the LED, smooth in between
+        float place = n > 1 ? (float)i / (float)(n - 1) : 0.f;
+        float at = mirror ? std::fabs(2.f * place - 1.f) : place;
+        float pos = at * last;
+        size_t a = (size_t)pos;
+        size_t c = std::min(a + 1, bins - 1);
+        float f = pos - (float)a;
+        return band[a] * (1.f - f) + band[c] * f;
+    }
+    size_t first = (size_t)std::floor(lo * last + 0.5f);
+    size_t end = std::min((size_t)std::floor(hi * last + 0.5f), bins - 1);
+    float loudest = 0.f;
+    for (size_t b = first; b <= end; b++) loudest = std::max(loudest, band[b]);
+    return loudest;
+}
+
 // The disco picture: the colours run along the whole strip (they drift with the loudness and jump on a beat), every LED is as bright as its band is
 // loud relative to the loudest band lately (an automatic gain, so that quiet and loud music look alike), the high bands are lifted a little because music
 // is quieter there. No white flash: a beat adds brightness and changes the colours.
@@ -118,26 +154,20 @@ void Renderer::disco(const VizView& view, float dt, float fall, std::vector<Rgb>
     const float ref = std::max(agc_, 0.12f);                 // a quiet passage is not stretched into noise
     const float life = clamp01(top / 0.05f);                 // 0 in silence: the strip is dark then, with sound at least a glow stays
 
-    bool beat = s_.peakFlash && view.peak > 0.6f;
-    if (beat && !beatSeen_) {
+    // an onset is a rise of the peak value (it fades after that); a weak one counts too, a little less
+    const float onset = onsetAmount(view.peak);
+    if (s_.peakFlash && onset > 0.f && view.peak > lastPeak_ + 0.002f) {
         hue_ += 47.f;
-        kick_ = 1.f;
+        kick_ = std::max(kick_, onset);
     }
-    beatSeen_ = beat;
+    lastPeak_ = view.peak;
     kick_ *= std::pow(0.5f, dt / 0.12f);
     hue_ = std::fmod(hue_ + dt * (6.f + 50.f * loud_), 360.f);
 
     for (int i = 0; i < n; i++) {
         float place = n > 1 ? (float)i / (float)(n - 1) : 0.f;
-        float at = s_.mirror ? std::fabs(2.f * place - 1.f) : place;  // the place on the axis of the bands and of the colours
-        float v = 0.f;
-        if (bins > 0) {
-            float pos = at * (float)(bins - 1);
-            size_t a = (size_t)pos;
-            size_t c = std::min(a + 1, bins - 1);
-            float f = pos - (float)a;
-            v = band[a] * (1.f - f) + band[c] * f;
-        }
+        float at = s_.mirror ? std::fabs(2.f * place - 1.f) : place;  // the place on the axis of the colours
+        float v = ledBand(band, n, i, s_.mirror);
         float lifted = std::pow(clamp01(v / ref), 0.7f) * s_.gain / 100.f;
         float target = clamp01(0.10f * life + 0.90f * clamp01(lifted));
         smooth_[i] = std::max(target, smooth_[i] * fall);
@@ -205,7 +235,7 @@ void Renderer::render(const VizView& view, bool streaming, int64_t nowMicros, st
             Rgb c = paletteColor(s_.palette, s_.hue, s_.palette == "single" ? 0.f : t);
             out[i] = Rgb{(uint8_t)(c.r * v), (uint8_t)(c.g * v), (uint8_t)(c.b * v)};
         }
-        flash(out, view.peak);
+        flash(out, onsetAmount(view.peak));
         finish(out);
         return;
     }
@@ -230,30 +260,15 @@ void Renderer::render(const VizView& view, bool streaming, int64_t nowMicros, st
             float t = n > 1 ? (float)hold / (n - 1) : 0.f;
             out[hold] = paletteColor(s_.palette, s_.hue, t);
         }
-        if (s_.peakFlash) flash(out, view.peak);
+        if (s_.peakFlash) flash(out, onsetAmount(view.peak));
         finish(out);
         return;
     }
 
     // spectrum: every LED is a point of the bands, the low bands at the start of the strip (in the middle with mirror)
-    const size_t bins = view.spectrum.size();
+    std::vector<float> bands(view.spectrum.begin(), view.spectrum.end());
     std::vector<float> target((size_t)n, 0.f);
-    if (bins > 0) {
-        for (int i = 0; i < n; i++) {
-            float pos;
-            if (s_.mirror) {
-                float d = std::fabs((n > 1 ? 2.f * i / (n - 1) : 0.f) - 1.f);  // 0 in the middle, 1 at the ends
-                pos = d * (bins - 1);
-            } else {
-                pos = n > 1 ? (float)i / (n - 1) * (bins - 1) : 0.f;
-            }
-            size_t a = (size_t)pos;
-            size_t b = std::min(a + 1, bins - 1);
-            float f = pos - (float)a;
-            float v = view.spectrum[a] * (1.f - f) + view.spectrum[b] * f;
-            target[i] = levelOf((int)v, s_.gain);
-        }
-    }
+    for (int i = 0; i < n; i++) target[i] = levelOf((int)ledBand(bands, n, i, s_.mirror), s_.gain);
     for (int i = 0; i < n; i++) {
         smooth_[i] = std::max(target[i], smooth_[i] * fall);
         float t = n > 1 ? (float)i / (n - 1) : 0.f;
@@ -262,7 +277,7 @@ void Renderer::render(const VizView& view, bool streaming, int64_t nowMicros, st
         float v = smooth_[i];
         out[i] = Rgb{(uint8_t)(c.r * v), (uint8_t)(c.g * v), (uint8_t)(c.b * v)};
     }
-    if (s_.peakFlash) flash(out, view.peak);
+    if (s_.peakFlash) flash(out, onsetAmount(view.peak));
     finish(out);
 }
 

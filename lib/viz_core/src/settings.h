@@ -2,6 +2,7 @@
 #pragma once
 #include <string>
 
+#include "board.h"
 #include "json.h"
 #include "visualizer.h"
 
@@ -14,7 +15,7 @@ struct Settings {
     bool allowUnpaired = true;
 
     // the LED strip (WS2812 or compatible, one data pin)
-    int ledPin = 16;
+    int ledPin = VIZ_DEFAULT_LED_PIN;  // board.h: depends on the chip
     int ledCount = 60;
     std::string colorOrder = "GRB";  // the order of the colour bytes of the strip: RGB, RBG, GRB, GBR, BRG, BGR
 
